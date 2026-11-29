@@ -55,7 +55,7 @@ class MainWindowTargetMixin:
             return True
         return False
 
-    def _on_select_target_window(self):
+    def _on_select_target_window(self, default_tab_index: int = 0):
         cur_w = getattr(self.project, "target_client_width", 1600)
         cur_h = getattr(self.project, "target_client_height", 900)
         cur_title = getattr(self.project, "target_window_title", "")
@@ -66,36 +66,62 @@ class MainWindowTargetMixin:
             current_title=cur_title,
             parent=self
         )
-        if dlg.exec_() == WindowPickerDialog.Accepted and dlg.selected_window:
-            self.target_hwnd = dlg.selected_window.hwnd
-            self.project.target_window_title = dlg.selected_window.title
-            self.project.target_client_width = dlg.selected_window.client_width
-            self.project.target_client_height = dlg.selected_window.client_height
-            self._save_app_config()
-            self.inspector.set_target_hwnd(self.target_hwnd)
-            if hasattr(self, "modules_widget") and self.modules_widget:
-                self.modules_widget.target_hwnd = self.target_hwnd
-            if hasattr(self, "action_overlay") and self.action_overlay:
-                self.action_overlay.set_target_hwnd(self.target_hwnd)
-            self._update_target_label(dlg.selected_window)
-            self._append_log("INFO", f"타겟 지정 완료: '{dlg.selected_window.title}' ({dlg.selected_window.client_width}×{dlg.selected_window.client_height})")
+        if default_tab_index > 0 and hasattr(dlg, "tabs") and default_tab_index < dlg.tabs.count():
+            dlg.tabs.setCurrentIndex(default_tab_index)
+
+        if dlg.exec_() == WindowPickerDialog.Accepted:
+            if getattr(dlg, "is_virtual_canvas", False):
+                w = getattr(dlg, "canvas_w", cur_w)
+                h = getattr(dlg, "canvas_h", cur_h)
+                self._on_open_virtual_canvas(w, h)
+                return
+
+            if getattr(dlg, "authoring_image_path", None):
+                self._apply_authoring_image(dlg.authoring_image_path)
+                return
+
+            if dlg.selected_window:
+                self.target_hwnd = dlg.selected_window.hwnd
+                self.project.target_window_title = dlg.selected_window.title
+                self.project.target_client_width = dlg.selected_window.client_width
+                self.project.target_client_height = dlg.selected_window.client_height
+                self._save_app_config()
+                self.inspector.set_target_hwnd(self.target_hwnd)
+                if hasattr(self, "modules_widget") and self.modules_widget:
+                    self.modules_widget.target_hwnd = self.target_hwnd
+                if hasattr(self, "action_overlay") and self.action_overlay:
+                    self.action_overlay.set_target_hwnd(self.target_hwnd)
+                self._update_target_label(dlg.selected_window)
+                self._append_log("INFO", f"타겟 지정 완료: '{dlg.selected_window.title}' ({dlg.selected_window.client_width}×{dlg.selected_window.client_height})")
 
     def _on_focus_target_window(self):
         if self.target_hwnd:
-            WindowManager.bring_to_foreground(self.target_hwnd)
+            try:
+                from core.input_controller import InputController
+                InputController.remove_no_activate_style(self.target_hwnd)
+            except Exception:
+                pass
+            success = WindowManager.bring_to_foreground(self.target_hwnd)
+            if success:
+                self._append_log("INFO", f"🎯 [창 활성화] 타겟 창의 비활성(WS_EX_NOACTIVATE) 속성을 복원하고 최상위로 활성화했습니다.")
+                if hasattr(self, "status_bar") and self.status_bar:
+                    self.status_bar.showMessage("타겟 창 속성 복원 및 최상위 활성화 완료", 3000)
+            else:
+                self._append_log("WARN", f"⚠️ [창 활성화] 타겟 창(HWND: {self.target_hwnd}) 활성화 시도 중 오류가 발생했거나 창이 최소화 상태입니다.")
         elif self.virtual_canvas_window and self.virtual_canvas_window.isVisible():
             self.virtual_canvas_window.raise_()
             self.virtual_canvas_window.activateWindow()
+            self._append_log("INFO", "🎨 [창 활성화] 가상 캔버스 창을 최상위로 활성화했습니다.")
         else:
             QMessageBox.information(
                 self, "창 활성화 안내",
                 "현재 실행 중인 특정 윈도우 창이 선택되지 않았습니다.\n(직접 지정 해상도 모드에서는 활성화할 윈도우가 없습니다.)"
             )
 
-    def _on_open_virtual_canvas(self):
+    def _on_open_virtual_canvas(self, width: int = 0, height: int = 0):
         """Opens or focuses the virtual canvas window and sets it as the active target."""
-        w = getattr(self.project, "target_client_width", 1600)
-        h = getattr(self.project, "target_client_height", 900)
+        w = width if width > 0 else getattr(self.project, "target_client_width", 1600)
+        h = height if height > 0 else getattr(self.project, "target_client_height", 900)
         if not self.virtual_canvas_window:
             self.virtual_canvas_window = VirtualCanvasWindow(w, h)
             self.virtual_canvas_window.sig_closed.connect(self._on_virtual_canvas_closed)

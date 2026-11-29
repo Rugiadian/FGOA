@@ -650,202 +650,113 @@ class MainWindowTableMixin:
             it_name.setToolTip(f"⏸ [일시정지 중] 실행이 일시정지된 노드입니다. 재개 시 이 노드(s{scen.scenario_number})부터 실행됩니다.\n{it_name.toolTip() or ''}")
         self.tbl_scenarios.setItem(row, 3, it_name)
 
-        # 4. Condition Module (Eye)
+        # 4. Condition Module (인식 열: 인식조건 노드 아이디만 표기 ex: C1, C34)
         self.tbl_scenarios.setCellWidget(row, 4, None)
-        if is_folder_start:
-            it_cond = QTableWidgetItem("(그룹 폴더 시작)")
-            it_cond.setForeground(child_disabled_color if folder_is_disabled else folder_txt)
-            it_cond.setBackground(folder_bg)
-            if folder_is_disabled:
-                it_cond.setData(Qt.UserRole + 99, True)
-            it_cond.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            it_cond.setToolTip("하위 시나리오들을 시각적으로 묶어주는 그룹 폴더입니다. (실행 시 즉시 통과)")
-            self.tbl_scenarios.setItem(row, 4, it_cond)
-        elif is_folder_end:
-            it_cond = QTableWidgetItem("(그룹 폴더 종료)")
-            it_cond.setForeground(child_disabled_color if folder_is_disabled else folder_txt)
-            it_cond.setBackground(folder_bg)
-            if folder_is_disabled:
-                it_cond.setData(Qt.UserRole + 99, True)
-            it_cond.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            it_cond.setToolTip("그룹 폴더가 끝나는 지점입니다. (실행 시 즉시 통과)")
-            self.tbl_scenarios.setItem(row, 4, it_cond)
-        elif is_loop_end:
+        if is_folder or is_loop_end:
             it_cond = QTableWidgetItem("-")
-            it_cond.setForeground(child_disabled_color if loop_is_disabled else loop_txt)
-            if loop_bg:
+            it_cond.setForeground(child_disabled_color if (folder_is_disabled or loop_is_disabled) else (folder_txt if is_folder else loop_txt))
+            if is_folder and folder_bg:
+                it_cond.setBackground(folder_bg)
+            elif is_loop and loop_bg:
                 it_cond.setBackground(loop_bg)
-            if loop_is_disabled:
-                it_cond.setData(Qt.UserRole + 99, True)
             it_cond.setTextAlignment(Qt.AlignCenter)
             it_cond.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             self.tbl_scenarios.setItem(row, 4, it_cond)
         elif is_loop_start:
             eff_cond = scen.get_effective_condition(self.project)
-            if scen.loop_mode in ("until_match", "while_match") and eff_cond and eff_cond.points:
-                mode_str = "일치시 탈출" if scen.loop_mode == "until_match" else "일치시 반복"
-                cond_text = f"탈출: {eff_cond.name} ({mode_str})"
+            cond_id = getattr(scen, "condition_id", None)
+            if cond_id and eff_cond:
+                c_num = getattr(eff_cond, "condition_number", "")
+                cond_text = f"C{c_num}" if c_num else "-"
+                tip_text = f"루프 탈출/지속: [C{c_num}] {eff_cond.name}\n더블 클릭하여 루프 조건 교체"
             else:
-                cond_text = f"횟수 제어: {scen.loop_count}회 반복"
+                cond_text = "-"
+                tip_text = f"루프 제어: {scen.loop_count}회 반복\n더블 클릭하여 루프 조건 교체"
             it_cond = QTableWidgetItem(cond_text)
+            it_cond.setTextAlignment(Qt.AlignCenter)
             it_cond.setForeground(child_disabled_color if loop_is_disabled else loop_txt)
             if loop_bg:
                 it_cond.setBackground(loop_bg)
-            if loop_is_disabled:
-                it_cond.setData(Qt.UserRole + 99, True)
             it_cond.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            it_cond.setToolTip("더블 클릭하여 루프 조건 모듈 교체")
+            it_cond.setToolTip(tip_text)
+            f = it_cond.font()
+            f.setBold(True)
+            it_cond.setFont(f)
             self.tbl_scenarios.setItem(row, 4, it_cond)
         else:
+            cond_id = getattr(scen, "condition_id", None)
             eff_cond = scen.get_effective_condition(self.project)
-            is_cond_en = getattr(scen, "condition_enabled", True)
-            if eff_cond:
+            if cond_id and eff_cond:
                 c_num = getattr(eff_cond, "condition_number", "")
-                prefix = f"[C{c_num}] " if (c_num and getattr(scen, "condition_id", None)) else "[인스턴트] "
-                cond_text = f"{prefix}{eff_cond.name} ({len(eff_cond.points)}pt)"
-                if not is_cond_en:
-                    cond_text = f"⏸ [조건 비활성] {cond_text}"
+                cond_text = f"C{c_num}" if c_num else "-"
+                tip_text = f"[C{c_num}] {eff_cond.name} ({len(eff_cond.points)}pt)\n더블 클릭하여 인식조건 모듈 교체"
+            elif eff_cond and eff_cond.points:
+                cond_text = "-"
+                tip_text = f"인스턴트 조건 ({len(eff_cond.points)}pt)\n더블 클릭하여 인식조건 모듈 교체"
             else:
-                cond_text = "(조건 없음)"
+                cond_text = "-"
+                tip_text = "(조건 없음)\n더블 클릭하여 인식조건 모듈 교체"
             it_cond = QTableWidgetItem(cond_text)
+            it_cond.setTextAlignment(Qt.AlignCenter)
             if is_node_disabled:
                 it_cond.setForeground(child_disabled_color)
                 it_cond.setData(Qt.UserRole + 99, True)
-            elif not is_cond_en:
-                it_cond.setForeground(QColor("#94a3b8" if self.current_theme == "light" else "#64748b"))
-            elif eff_cond and getattr(scen, "condition_id", None):
+            elif cond_id:
                 it_cond.setForeground(QColor("#2563eb" if self.current_theme == "light" else "#60a5fa"))
-            elif scen.node_type != "normal":
-                it_cond.setForeground(QColor("#64748b"))
             it_cond.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            it_cond.setToolTip("조건 감지가 비활성화되어 실행 시 조건을 평가하지 않고 즉시 통과합니다." if not is_cond_en else "더블 클릭하여 인식조건 모듈 교체")
+            it_cond.setToolTip(tip_text)
+            f = it_cond.font()
+            f.setBold(True)
+            it_cond.setFont(f)
             self.tbl_scenarios.setItem(row, 4, it_cond)
 
-        # 5. ActionSequence Module (Hand)
+        # 5. ActionSequence Module (액션 열: 액션 노드 아이디만 표기 ex: A1, A34)
         self.tbl_scenarios.setCellWidget(row, 5, None)
-        if is_folder_start:
-            c_cnt = folder_info.get("child_count", 0) if folder_info else 0
-            act_str = f"하위 {c_cnt}개 항목 포함" if c_cnt > 0 else "(비어 있음)"
-            it_act = QTableWidgetItem(act_str)
-            it_act.setForeground(child_disabled_color if folder_is_disabled else folder_txt)
-            it_act.setBackground(folder_bg)
-            if folder_is_disabled:
-                it_act.setData(Qt.UserRole + 99, True)
-            it_act.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            it_act.setToolTip("폴더 내 하위 항목 수")
-            self.tbl_scenarios.setItem(row, 5, it_act)
-        elif is_folder_end:
-            it_act = QTableWidgetItem("(통과)")
-            it_act.setForeground(child_disabled_color if folder_is_disabled else folder_txt)
-            it_act.setBackground(folder_bg)
-            if folder_is_disabled:
-                it_act.setData(Qt.UserRole + 99, True)
-            it_act.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            self.tbl_scenarios.setItem(row, 5, it_act)
-        elif is_loop_end:
-            it_act = QTableWidgetItem("(루프 시작 복귀)")
-            it_act.setForeground(child_disabled_color if loop_is_disabled else loop_txt)
-            if loop_bg:
+        if is_folder or is_loop:
+            it_act = QTableWidgetItem("-")
+            it_act.setForeground(child_disabled_color if (folder_is_disabled or loop_is_disabled) else (folder_txt if is_folder else loop_txt))
+            if is_folder and folder_bg:
+                it_act.setBackground(folder_bg)
+            elif is_loop and loop_bg:
                 it_act.setBackground(loop_bg)
-            if loop_is_disabled:
-                it_act.setData(Qt.UserRole + 99, True)
             it_act.setTextAlignment(Qt.AlignCenter)
             it_act.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             self.tbl_scenarios.setItem(row, 5, it_act)
-        elif is_loop_start:
-            eff_acts = scen.get_effective_actions(self.project)
-            act_text = f"{len(eff_acts)}개 액션" if eff_acts else "(액션 없음)"
-            it_act = QTableWidgetItem(act_text)
-            it_act.setForeground(child_disabled_color if loop_is_disabled else loop_txt)
-            if loop_bg:
-                it_act.setBackground(loop_bg)
-            if loop_is_disabled:
-                it_act.setData(Qt.UserRole + 99, True)
-            it_act.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            self.tbl_scenarios.setItem(row, 5, it_act)
         else:
+            seq_id = getattr(scen, "sequence_id", None)
             eff_acts = scen.get_effective_actions(self.project)
-            if getattr(scen, "sequence_id", None):
-                seq = self.project.find_action_sequence(scen.sequence_id)
+            if seq_id and self.project:
+                seq = self.project.find_action_sequence(seq_id)
                 if seq:
                     s_num = getattr(seq, "sequence_number", "")
-                    prefix = f"[A{s_num}] " if s_num else ""
-                    act_text = f"{prefix}{seq.name} ({len(eff_acts)}개)"
+                    act_text = f"A{s_num}" if s_num else "-"
+                    tip_text = f"[A{s_num}] {seq.name} ({len(eff_acts)}개 액션)\n더블 클릭하여 액션시퀀스 모듈 교체"
                 else:
-                    act_text = f"{len(eff_acts)}개 액션"
+                    act_text = "-"
+                    tip_text = f"액션 {len(eff_acts)}개\n더블 클릭하여 액션시퀀스 모듈 교체"
             elif eff_acts:
-                act_text = f"[인스턴트] ({len(eff_acts)}개)"
+                act_text = "-"
+                tip_text = f"인스턴트 액션 ({len(eff_acts)}개)\n더블 클릭하여 액션시퀀스 모듈 교체"
             else:
-                act_text = "(액션 없음)"
+                act_text = "-"
+                tip_text = "(액션 없음)\n더블 클릭하여 액션시퀀스 모듈 교체"
             it_act = QTableWidgetItem(act_text)
+            it_act.setTextAlignment(Qt.AlignCenter)
             if is_node_disabled:
                 it_act.setForeground(child_disabled_color)
                 it_act.setData(Qt.UserRole + 99, True)
-            elif getattr(scen, "sequence_id", None):
+            elif seq_id:
                 it_act.setForeground(QColor("#16a34a" if self.current_theme == "light" else "#4ade80"))
-            elif scen.node_type != "normal":
-                it_act.setForeground(QColor("#64748b"))
             it_act.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            it_act.setToolTip("더블 클릭하여 액션시퀀스 모듈 교체")
+            it_act.setToolTip(tip_text)
+            f = it_act.font()
+            f.setBold(True)
+            it_act.setFont(f)
             self.tbl_scenarios.setItem(row, 5, it_act)
-
-        # 6. Branch Summary (On Match / On Mismatch / Loop)
-        if is_folder:
-            it_branch = QTableWidgetItem("-")
-            it_branch.setForeground(child_disabled_color if folder_is_disabled else folder_txt)
-            it_branch.setBackground(folder_bg)
-            if folder_is_disabled:
-                it_branch.setData(Qt.UserRole + 99, True)
-            it_branch.setTextAlignment(Qt.AlignCenter)
-            it_branch.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            self.tbl_scenarios.setItem(row, 6, it_branch)
-        elif is_loop_start:
-            it_branch = QTableWidgetItem(f"🔁 회차 반복 ({scen.loop_count}회)")
-            it_branch.setForeground(child_disabled_color if loop_is_disabled else loop_txt)
-            if loop_bg:
-                it_branch.setBackground(loop_bg)
-            if loop_is_disabled:
-                it_branch.setData(Qt.UserRole + 99, True)
-            it_branch.setTextAlignment(Qt.AlignCenter)
-            it_branch.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            self.tbl_scenarios.setItem(row, 6, it_branch)
-        elif is_loop_end:
-            it_branch = QTableWidgetItem("🔁 시작점 복귀")
-            it_branch.setForeground(child_disabled_color if loop_is_disabled else loop_txt)
-            if loop_bg:
-                it_branch.setBackground(loop_bg)
-            if loop_is_disabled:
-                it_branch.setData(Qt.UserRole + 99, True)
-            it_branch.setTextAlignment(Qt.AlignCenter)
-            it_branch.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            self.tbl_scenarios.setItem(row, 6, it_branch)
-        else:
-            m_str = "실행" if scen.on_match == "execute" else (
-                "점프" if scen.on_match == "jump" else (
-                    "루프탈출" if scen.on_match == "break_loop" else "정지"
-                )
-            )
-            if scen.on_mismatch == "next":
-                mm_str = "다음"
-            elif scen.on_mismatch == "jump":
-                mm_str = "점프"
-            elif scen.on_mismatch == "retry":
-                mm_str = f"재시도({scen.retry_max_count})"
-            elif scen.on_mismatch == "break_loop":
-                mm_str = "루프탈출"
-            else:
-                mm_str = "정지"
-            it_branch = QTableWidgetItem(f"{m_str} / {mm_str}")
-            if is_node_disabled:
-                it_branch.setForeground(child_disabled_color)
-                it_branch.setData(Qt.UserRole + 99, True)
-            it_branch.setTextAlignment(Qt.AlignCenter)
-            it_branch.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            self.tbl_scenarios.setItem(row, 6, it_branch)
 
         # Distinct cell background tint for scenarios (custom color, folder, loop, or child tint)
         if row_bg:
-            for col_idx in (1, 3, 4, 5, 6):
+            for col_idx in (1, 3, 4, 5):
                 it = self.tbl_scenarios.item(row, col_idx)
                 if it:
                     it.setBackground(row_bg)
@@ -1009,11 +920,13 @@ class MainWindowTableMixin:
                 act_move_dn.triggered.connect(self._on_move_down)
                 menu.addSeparator()
             else:
+                act_rename = menu.addAction("✏️ 시나리오 이름 변경...")
+                act_rename.triggered.connect(lambda checked, s=scen: self._rename_scenario(s))
                 act_pick_cond = menu.addAction(f"👁️ [s{scen.scenario_number}] 인식조건 모듈 교체...")
                 act_pick_cond.triggered.connect(lambda checked, s=scen: self._show_condition_module_picker(s))
                 act_pick_seq = menu.addAction(f"✋ [s{scen.scenario_number}] 액션시퀀스 모듈 교체...")
                 act_pick_seq.triggered.connect(lambda checked, s=scen: self._show_sequence_module_picker(s))
-                sub_color = menu.addMenu("🎨 시나리오 색상 변경")
+                sub_color = menu.addMenu("🎨 색상 설정")
                 self._populate_color_menu(sub_color, scen, node_kind="scenario")
                 menu.addSeparator()
 
@@ -1199,11 +1112,35 @@ class MainWindowTableMixin:
             self.inspector._refresh_actions_table()
             self.inspector._refresh_points_table()
 
+    def _rename_scenario(self, scen: Scenario):
+        """Prompt to rename a scenario node."""
+        if getattr(scen, "is_folder_start", scen.node_type in ("folder", "folder_start")) or getattr(scen, "is_folder_end", scen.node_type == "folder_end"):
+            self._rename_folder(scen)
+            return
+        name, ok = QInputDialog.getText(self, "시나리오 이름 변경", f"시나리오(s{scen.scenario_number}) 이름을 입력하세요:", text=scen.name)
+        if ok and name.strip():
+            new_name = name.strip()
+            self._push_scenario_undo_state(f"시나리오 '{scen.name}' 이름 변경")
+            scen.name = new_name
+            self._refresh_scenario_table()
+            if hasattr(self, "inspector") and self.inspector and self.inspector.current_scenario and self.inspector.current_scenario.id == scen.id:
+                self.inspector.current_scenario.name = new_name
+                if hasattr(self.inspector, "txt_name") and self.inspector.txt_name:
+                    self.inspector.txt_name.setText(new_name)
+                if hasattr(self.inspector, "lbl_inspector_status"):
+                    self.inspector.lbl_inspector_status.setText(f"고유 s{scen.scenario_number} [{new_name}]")
+
     def _on_scenario_cell_double_clicked(self, row: int, col: int):
-        """Handles fast module swapping or snapshot inspection on double click."""
+        """Handles renaming, fast module swapping, or snapshot inspection on double click."""
         if not (0 <= row < len(self.project.scenarios)):
             return
         scen = self.project.scenarios[row]
+        
+        # 1. 시나리오 이름 열 (col == 3) 더블클릭 시 이름 수정
+        if col == 3:
+            self._rename_scenario(scen)
+            return
+
         if getattr(scen, "is_folder_start", scen.node_type in ("folder", "folder_start")):
             self._toggle_folder_collapse(scen)
             return
@@ -1586,7 +1523,8 @@ class MainWindowTableMixin:
 
             self._refresh_scenario_table()
             if hasattr(self, "inspector") and self.inspector.current_scenario and self.inspector.current_scenario.id == scen.id:
-                self.inspector.edit_name.setText(scen.name)
+                if hasattr(self.inspector, "txt_name") and self.inspector.txt_name:
+                    self.inspector.txt_name.setText(scen.name)
 
     def _on_add_loop_block(self):
         """Create a complete loop block (Loop Start + inner child + Loop End)."""
@@ -1784,6 +1722,9 @@ class MainWindowTableMixin:
 
     def _on_scenario_row_reordered(self, from_row: int, to_row: int):
         """Reorders scenarios in the project via drag-and-drop, including inserting into empty folders."""
+        if getattr(self.tbl_scenarios, "is_reorder_locked", lambda: False)():
+            self.status_bar.showMessage("시나리오 순서가 잠겨 있어 이동할 수 없습니다.", 2000)
+            return
         if not self.project or not self.project.scenarios or from_row == to_row:
             return
         scens = self.project.scenarios

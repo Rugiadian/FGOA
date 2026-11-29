@@ -1,0 +1,44 @@
+================================================================================
+FGOA Work History Log
+================================================================================
+
+[일시 / Timestamp]
+- 시작: 2026-11-03 23:02:38
+- 완료: 2026-11-03 23:12:00
+
+[요청 내용 / User Request]
+하다가 끈긴 작업 마저해줘
+(이전 세션에서 중단된 '곰인코더(GOM Encoder)' 역공학 분석 및 'G:\Git\RD_Incoder' 신규 복제 프로젝트 작업 완료 요청)
+
+[결과 요약 / Summary of Results]
+1. 곰인코더(GOM Encoder) 로컬 설치본 정밀 역공학 및 구조 분석 완료:
+   - 파일 구조: C:\Program Files (x86)\GOM\GOMEncoder 분석 (GomEncMain.exe, PacketEncoder.exe, GomReader.exe 등)
+   - 코어 엔진: 구형 FFmpeg 3.x, x264/x265, libmp3lame, libfaac, libass, MediaInfo.dll, DirectShow 필터 아키텍처
+   - UI/UX: GXSkin XML 엔진 및 스킨 구조 (skin.xml, skin_input_kor.xml, skin_encoding.xml)
+   - 무료 버전 제약 메커니즘 규명: setting.ini의 START_TIME=1/END_TIME=3 워터마크 강제 오버레이, 10분 제한, 서버 인증 중단
+   - 레지스트리 분석: HKCU\Software\GRETECH\GOMEncoder\Option 내 전체 인코딩 옵션 스키마 추출
+
+2. 신규 프로젝트 'G:\Git\RD_Incoder' 초기화 및 기본 아키텍처 구축:
+   - Git 저장소 초기화 (master)
+   - GOM_ENCODER_ANALYSIS.md (상세 역공학 분석 리포트) 작성
+   - README.md 및 requirements.txt 구성
+   - 기본 프리셋 모음 (presets/default_presets.json) 정의
+   - 코어 모듈 (core/progress_parser.py, core/media_info.py) 및 유틸리티 (utils/ffmpeg_finder.py) 작성
+   - 곰인코더 스타일 다크 테마 QSS (ui/styles.py) 작성
+   - 초기 커밋 완료 (Initial commit)
+
+3. Antigravity 프로젝트 레지스트리 등록:
+   - C:\Users\demo_\.gemini\antigravity-cli\projects.json에 'rdenc' (G:\Git\RD_Incoder) 등록 완료 (터미널에서 `agyp rdenc` 또는 `agyy rdenc`로 바로 점프 가능)
+
+[영향 파일 목록 / Affected Files]
+- G:\Git\RD_Incoder\GOM_ENCODER_ANALYSIS.md (신규 생성)
+- G:\Git\RD_Incoder\README.md (신규 생성)
+- G:\Git\RD_Incoder\requirements.txt (신규 생성)
+- G:\Git\RD_Incoder\presets\default_presets.json (신규 생성)
+- G:\Git\RD_Incoder\core\progress_parser.py (신규 생성)
+- G:\Git\RD_Incoder\core\media_info.py (신규 생성)
+- G:\Git\RD_Incoder\ui\styles.py (신규 생성)
+- G:\Git\RD_Incoder\utils\ffmpeg_finder.py (신규 생성)
+- C:\Users\demo_\.gemini\antigravity-cli\projects.json (수정 - rdenc 등록)
+- history/2026-11-03_231130_곰인코더_역공학_분석_및_RD_Incoder_프로젝트_구축.txt (신규 생성)
+================================================================================

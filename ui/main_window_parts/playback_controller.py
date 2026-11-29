@@ -19,6 +19,17 @@ class MainWindowPlaybackMixin:
         """첫 번째 시나리오 노드부터 전체를 순차적으로 실행"""
         self._on_start_execution(start_scenario_id=None)
 
+    def _on_start_afk_execution(self):
+        """번인 방지와 화면보호기 차단을 활성화한 후 첫 번째 시나리오 노드부터 전체 실행을 시작 (방치모드)"""
+        if hasattr(self, "chk_anti_burn") and self.chk_anti_burn:
+            if not self.chk_anti_burn.isChecked():
+                self.chk_anti_burn.setChecked(True)
+        if hasattr(self, "btn_prevent_screensaver") and self.btn_prevent_screensaver:
+            if not self.btn_prevent_screensaver.isChecked():
+                self.btn_prevent_screensaver.setChecked(True)
+        self._append_log("INFO", "🌙 [방치모드] 번인 방지 및 화면보호기 차단을 활성화하고 전체 실행을 시작합니다.")
+        self._on_start_all_execution()
+
     def _on_start_selected_execution(self):
         """현재 목록에서 선택된 시나리오 노드부터 실행"""
         selected_indexes = self.tbl_scenarios.selectedIndexes()
@@ -115,6 +126,8 @@ class MainWindowPlaybackMixin:
                     self.runner.set_next_scenario_id(None)
                 self.runner.resume()
                 self._clear_paused_state()
+                if hasattr(self, "btn_run_idle") and self.btn_run_idle:
+                    self.btn_run_idle.setEnabled(False)
                 if hasattr(self, "btn_run_selected"):
                     self.btn_run_selected.setEnabled(False)
                 self._update_playback_status("running")
@@ -133,6 +146,10 @@ class MainWindowPlaybackMixin:
 
         bg_en = bool(getattr(self, "chk_background_mode", None) and self.chk_background_mode.isChecked())
         prevent_ss = bool(getattr(self, "btn_prevent_screensaver", None) and self.btn_prevent_screensaver.isChecked()) if hasattr(self, "btn_prevent_screensaver") else True
+        max_rt_en = bool(getattr(self, "chk_max_runtime", None) and self.chk_max_runtime.isChecked())
+        max_rt_min = int(self.spin_max_runtime_min.value()) if hasattr(self, "spin_max_runtime_min") else 20
+        max_runtime_seconds = (max_rt_min * 60.0) if max_rt_en else 0.0
+
         self.runner = WorkflowRunner(
             self.project,
             self.target_hwnd,
@@ -141,7 +158,8 @@ class MainWindowPlaybackMixin:
             parent=self,
             robust_trace_enabled=getattr(self, "chk_robust_trace", None) and self.chk_robust_trace.isChecked(),
             background_mode=bg_en,
-            prevent_screensaver_enabled=prevent_ss
+            prevent_screensaver_enabled=prevent_ss,
+            max_runtime_seconds=max_runtime_seconds,
         )
         self.runner.sig_log.connect(self._append_log)
         self.runner.sig_scenario_started.connect(self._on_scenario_started)
@@ -162,6 +180,8 @@ class MainWindowPlaybackMixin:
             self.lbl_loop_progress.setStyleSheet("font-weight: bold; color: #16a34a; font-size: 8.5pt;")
 
         self.btn_run.setEnabled(False)
+        if hasattr(self, "btn_run_idle") and self.btn_run_idle:
+            self.btn_run_idle.setEnabled(False)
         if hasattr(self, "btn_run_selected"):
             self.btn_run_selected.setEnabled(False)
         self.btn_pause.setEnabled(True)
@@ -186,6 +206,8 @@ class MainWindowPlaybackMixin:
                     self.runner.set_next_scenario_id(None)
                 self.runner.resume()
                 self._clear_paused_state()
+                if hasattr(self, "btn_run_idle") and self.btn_run_idle:
+                    self.btn_run_idle.setEnabled(False)
                 if hasattr(self, "btn_run_selected"):
                     self.btn_run_selected.setEnabled(False)
                 self.btn_pause.setText("⏸ 일시정지 (Shift+F6)")
@@ -211,6 +233,8 @@ class MainWindowPlaybackMixin:
         self._clear_paused_state()
         self._last_running_scenario_id = None
         self.btn_run.setEnabled(True)
+        if hasattr(self, "btn_run_idle") and self.btn_run_idle:
+            self.btn_run_idle.setEnabled(True)
         if hasattr(self, "btn_run_selected"):
             self.btn_run_selected.setEnabled(True)
         self.btn_pause.setEnabled(False)
@@ -368,6 +392,8 @@ class MainWindowPlaybackMixin:
         self._clear_paused_state()
         self._last_running_scenario_id = None
         self.btn_run.setEnabled(True)
+        if hasattr(self, "btn_run_idle") and self.btn_run_idle:
+            self.btn_run_idle.setEnabled(True)
         if hasattr(self, "btn_run_selected"):
             self.btn_run_selected.setEnabled(True)
         self.btn_pause.setEnabled(False)
@@ -388,6 +414,41 @@ class MainWindowPlaybackMixin:
                 self.lbl_loop_progress.setText("(대기)")
                 self.lbl_loop_progress.setStyleSheet("font-weight: bold; color: #64748b; font-size: 8.5pt;")
 
+        # Auto-release burn-in and screensaver prevention if option is enabled and runner finished loops
+        self._check_and_apply_auto_release_protection(reason)
+
+        if hasattr(self, "update_trace_folder_size_display"):
+            self.update_trace_folder_size_display()
+
+    def _check_and_apply_auto_release_protection(self, reason: str):
+        """
+        If auto-release on loop finish is enabled and execution ended normally (finished loops),
+        automatically unchecks and disables monitor burn-in prevention and screensaver prevention.
+        """
+        is_enabled = bool(
+            hasattr(self, "btn_auto_release_on_finish")
+            and self.btn_auto_release_on_finish
+            and self.btn_auto_release_on_finish.isChecked()
+        )
+        if not is_enabled:
+            return
+
+        # Trigger only when loops finish normally (not when user clicks Stop)
+        if reason == "완료" or "완료" in str(reason):
+            released_items = []
+            if hasattr(self, "chk_anti_burn") and self.chk_anti_burn and self.chk_anti_burn.isChecked():
+                self.chk_anti_burn.setChecked(False)
+                released_items.append("번인 방지(OFF)")
+            if hasattr(self, "btn_prevent_screensaver") and self.btn_prevent_screensaver and self.btn_prevent_screensaver.isChecked():
+                self.btn_prevent_screensaver.setChecked(False)
+                released_items.append("화면보호기 차단(OFF)")
+
+            if released_items:
+                items_str = ", ".join(released_items)
+                self._append_log("SUCCESS", f"💤 [보호 자동 해제] 시나리오 루프가 완료되어 {items_str} 설정이 자동 해제되었습니다.")
+            else:
+                self._append_log("INFO", "💤 [보호 자동 해제] 시나리오 루프가 완료되었습니다 (이미 보호 기능이 OFF 상태입니다).")
+
     def _on_loop_completed(self, completed_loop: int, total_loops: int, duration: float):
         self._last_loop_duration = duration
         dur_str = WorkflowRunner._format_duration(duration)
@@ -397,6 +458,10 @@ class MainWindowPlaybackMixin:
             else:
                 self.lbl_loop_progress.setText(f"({completed_loop}회 완료 | 소요: {dur_str})")
             self.lbl_loop_progress.setStyleSheet("font-weight: bold; color: #16a34a; font-size: 8.5pt;")
+
+        # 전체 시나리오 한번 돌 때만 추적 폴더 용량 체크 갱신
+        if hasattr(self, "update_trace_folder_size_display"):
+            self.update_trace_folder_size_display()
 
     def _on_loop_progress(self, current_loop: int, total_loops: int):
         self._current_run_loop = current_loop

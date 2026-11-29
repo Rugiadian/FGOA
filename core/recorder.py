@@ -126,8 +126,7 @@ class ActionRecorder(QThread):
                 y=client_start[1],
                 end_x=client_end[0],
                 end_y=client_end[1],
-                drag_duration_ms=int(press_duration * 1000),
-                delay_seconds=0.2
+                drag_duration_ms=int(press_duration * 1000)
             )
         else:
             # Mouse Click
@@ -137,8 +136,7 @@ class ActionRecorder(QThread):
                 y=client_start[1],
                 mouse_button=button,
                 click_type="single",
-                repeat_count=1,
-                delay_seconds=0.2
+                repeat_count=1
             )
 
         self.recorded_actions.append(act)

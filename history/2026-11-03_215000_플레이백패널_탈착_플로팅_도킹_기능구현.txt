@@ -1,0 +1,38 @@
+[작업 일시] 2026-11-03 21:50:00
+[요청 사항]
+"플레이백 패널도 탈착 가능하게"
+
+[작업 내용]
+1. 시나리오 재생 컨트롤 패널(`self.playback_toolbar`) 탈착(Floatable/Movable) 및 도킹 지원:
+   - `self.playback_toolbar.setMovable(True)` 및 `self.playback_toolbar.setFloatable(True)` 적용.
+   - 드래그 핸들을 마우스로 끌어 메인 창 외부로 드래그하면 즉시 독립 플로팅 창으로 탈착(분리).
+   - 더블 클릭으로 플로팅(탈착) 및 도킹(부착) 상호 전환.
+
+2. 원클릭 탈착/도킹 버튼 (`self.btn_float_playback`) 추가:
+   - 플레이백 바의 `⬆️ 상단 배치` 버튼 바로 옆에 `🪟 탈착` 원클릭 버튼 배치.
+   - 도킹 상태일 때: 클릭 시 `🪟 탈착` -> 독립 플로팅 창으로 즉시 분리 (`set_playback_position("float")`).
+   - 플로팅 상태일 때: 버튼 텍스트가 `📌 창에 도킹`으로 자동 변경되며 클릭 시 메인 창 하단으로 즉시 복귀.
+
+3. 3가지 위치 모드 지원 (`top`, `bottom`, `float`):
+   - `set_playback_position(self, position="bottom", save=True)`:
+     * `"top"`: 메인 창 상단 툴바 영역에 도킹 (`Qt.TopToolBarArea`)
+     * `"bottom"`: 메인 창 하단 툴바 영역에 도킹 (`Qt.BottomToolBarArea`)
+     * `"float"`: 메인 창에서 완전히 분리된 독립 플로팅 창으로 탈착 (`Qt.Tool` 윈도우)
+   - `_toggle_playback_float()`: 탈착 <-> 도킹 토글 메서드 구현.
+   - `_on_playback_top_level_changed(is_floating)`: 마우스 드래그로 탈착/도킹 시 실시간 상태 및 버튼 UI 자동 동기화.
+
+4. 우클릭 컨텍스트 메뉴 및 상단 메뉴 연동:
+   - 플레이백 바 우클릭 메뉴:
+     * `🪟 창으로 분리 (탈착)`
+     * `⬆️ 상단에 배치 (도킹)`
+     * `⬇️ 하단에 배치 (도킹)`
+     * `✖ 플레이백 패널 숨기기`
+   - 상단 메뉴 [📐 패널 표시] -> [🎮 재생 컨트롤 위치] 하위 메뉴에 `🪟 창으로 분리 (탈착)` 액션 추가 및 단독 라디오 선택 지원.
+
+5. 테마 및 스타일 연동:
+   - `ui/theme.py`: `QPushButton#btn_playback_float` 스타일을 `#btn_playback_pos`와 동일하게 라이트/다크 모드 전용 호버/프레스 스타일링 적용.
+
+[테스트 및 검증]
+- `tests/test_builtin_playback_position.py`: 탈착(float) 및 도킹, movable/floatable 검증 테스트 추가 (8/8 통과)
+- `tests/test_user_ui_and_mumu_focus_fix.py`: 플레이백 탈착 버튼 및 속성 검증 (5/5 통과)
+- 전체 회귀 테스트 61건 전체 통과 확인 (100% PASS)

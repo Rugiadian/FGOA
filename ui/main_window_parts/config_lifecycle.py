@@ -7,7 +7,7 @@ import os
 import json
 from typing import Optional, Dict, Any
 
-from PyQt5.QtCore import QByteArray, QPoint
+from PyQt5.QtCore import QByteArray, QPoint, Qt
 from PyQt5.QtWidgets import QApplication
 
 from core.version import __version__
@@ -100,9 +100,12 @@ class MainWindowConfigLifecycleMixin:
                     self._cached_config = cfg
                     self.current_theme = cfg.get("theme", "light")
                     self.current_layout_name = cfg.get("layout_name", "기본 3열 (Default)")
+                    self.default_layout_name = cfg.get("default_layout_name", "기본 3열 (Default)")
                     self.custom_layouts = cfg.get("custom_layouts", {})
                     self._saved_dock_state = cfg.get("dock_layout_state", None)
                     self.last_project_path = cfg.get("last_project_path", None)
+                    self._playback_position = cfg.get("playback_position", "bottom")
+                    self._options_position = cfg.get("options_position", "bottom")
                     self._last_config_target_title = cfg.get("last_target_title", "")
                     if hasattr(self, "project") and hasattr(self.project, "target_client_width"):
                         self.project.target_client_width = cfg.get("last_target_width", 1600)
@@ -147,11 +150,14 @@ class MainWindowConfigLifecycleMixin:
         if not cfg:
             return
 
-        # 1. Anti-burn in settings (번인 방지)
-        burn_mode = cfg.get("anti_burn_mode", 1)
+        # 1. Anti-burn in settings (번인 방지: 전체 화면 모드 전용)
+        burn_mode = 2
         burn_interval = cfg.get("anti_burn_interval_min", 5)
         burn_hold = cfg.get("anti_burn_hold_min", 1)
         burn_enabled = cfg.get("anti_burn_enabled", False)
+
+        if hasattr(self, "anti_burn_overlay") and self.anti_burn_overlay:
+            self.anti_burn_overlay.set_mode(2)
 
         if hasattr(self, "combo_anti_burn_mode") and self.combo_anti_burn_mode:
             idx = self.combo_anti_burn_mode.findData(burn_mode)
@@ -234,10 +240,81 @@ class MainWindowConfigLifecycleMixin:
                 self._update_prevent_screensaver_btn_ui(prevent_ss_en)
             self.btn_prevent_screensaver.blockSignals(False)
 
+        # 5-3. Auto Release Protection on Finish (루프 종료 시 번인/화면보호기 해제)
+        auto_release_en = cfg.get("auto_release_protection_on_finish", False)
+        if hasattr(self, "btn_auto_release_on_finish") and self.btn_auto_release_on_finish:
+            self.btn_auto_release_on_finish.blockSignals(True)
+            self.btn_auto_release_on_finish.setChecked(auto_release_en)
+            if hasattr(self, "_update_auto_release_protection_btn_ui"):
+                self._update_auto_release_protection_btn_ui(auto_release_en)
+            self.btn_auto_release_on_finish.blockSignals(False)
+
+        # 5-4. Maximum Runtime Limit (루프 최대 실행 시간 제한)
+        max_rt_en = cfg.get("max_runtime_enabled", False)
+        max_rt_min = cfg.get("max_runtime_minutes", 20)
+        if hasattr(self, "chk_max_runtime") and self.chk_max_runtime:
+            self.chk_max_runtime.blockSignals(True)
+            self.chk_max_runtime.setChecked(max_rt_en)
+            self.chk_max_runtime.blockSignals(False)
+        if hasattr(self, "spin_max_runtime_min") and self.spin_max_runtime_min:
+            self.spin_max_runtime_min.blockSignals(True)
+            self.spin_max_runtime_min.setValue(max(1, int(max_rt_min)))
+            self.spin_max_runtime_min.blockSignals(False)
+
         # 6. Scenario Table Column Visibility (시나리오 테이블 열 표시 여부)
         cols_vis = cfg.get("scenario_columns_visible")
         if isinstance(cols_vis, dict) and hasattr(self, "tbl_scenarios") and self.tbl_scenarios:
             self.tbl_scenarios.set_column_visibility_state(cols_vis)
+
+        # 7. Scenario Order Lock (시나리오 순서 드래그 앤 드롭 잠금)
+        order_locked = cfg.get("scenario_order_locked", False)
+        if hasattr(self, "btn_lock_scenario_order") and self.btn_lock_scenario_order:
+            self.btn_lock_scenario_order.blockSignals(True)
+            self.btn_lock_scenario_order.setChecked(order_locked)
+            if hasattr(self, "_update_lock_scenario_order_btn_ui"):
+                self._update_lock_scenario_order_btn_ui(order_locked)
+            if hasattr(self, "tbl_scenarios") and self.tbl_scenarios:
+                self.tbl_scenarios.set_reorder_locked(order_locked)
+            self.btn_lock_scenario_order.blockSignals(False)
+
+        # 7-B. Layout Lock State
+        layout_locked = bool(cfg.get("layout_locked", False))
+        if hasattr(self, "btn_lock_layout") and self.btn_lock_layout:
+            self.btn_lock_layout.blockSignals(True)
+            self.btn_lock_layout.setChecked(layout_locked)
+            self.btn_lock_layout.blockSignals(False)
+        if hasattr(self, "set_layout_locked"):
+            self.set_layout_locked(layout_locked, save=False)
+
+        # 8 & 9. Playback & Options Toolbar Position (플레이백 및 실행 옵션 패널 상단/하단/탈착 배치)
+        # 만약 저장된 도크 레이아웃 상태가 성공적으로 복원되었다면, addDockWidget을 다시 호출하여
+        # 복원된 기하학적 형태(geometry)와 스플리터 비율을 파괴하지 않고, 실제 도크 상태로부터 버튼 UI만 동기화합니다.
+        if getattr(self, "_saved_dock_state", None):
+            if hasattr(self, "dock_playback") and self.dock_playback:
+                if self.dock_playback.isFloating():
+                    self._playback_position = "float"
+                else:
+                    area = self.dockWidgetArea(self.dock_playback)
+                    self._playback_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
+                if hasattr(self, "_update_playback_position_btn_ui"):
+                    self._update_playback_position_btn_ui()
+
+            if hasattr(self, "dock_options") and self.dock_options:
+                if self.dock_options.isFloating():
+                    self._options_position = "float"
+                else:
+                    area = self.dockWidgetArea(self.dock_options)
+                    self._options_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
+                if hasattr(self, "_update_options_position_btn_ui"):
+                    self._update_options_position_btn_ui()
+        else:
+            playback_pos = cfg.get("playback_position", "bottom")
+            if hasattr(self, "set_playback_position"):
+                self.set_playback_position(playback_pos, save=False)
+
+            options_pos = cfg.get("options_position", "bottom")
+            if hasattr(self, "set_options_position"):
+                self.set_options_position(options_pos, save=False)
 
     def _save_app_config(self):
         try:
@@ -275,6 +352,7 @@ class MainWindowConfigLifecycleMixin:
                 "last_target_width": getattr(self.project, "target_client_width", 1600) if hasattr(self, "project") else 1600,
                 "last_target_height": getattr(self.project, "target_client_height", 900) if hasattr(self, "project") else 900,
                 "layout_name": getattr(self, "current_layout_name", "기본 3열 (Default)"),
+                "default_layout_name": getattr(self, "default_layout_name", "기본 3열 (Default)"),
                 "custom_layouts": getattr(self, "custom_layouts", {}),
                 "last_project_path": getattr(self, "current_project_path", None),
             })
@@ -282,8 +360,7 @@ class MainWindowConfigLifecycleMixin:
             # Save UI controls state safely (only overwrite if widget exists to avoid erasing loaded configs)
             if hasattr(self, "chk_anti_burn") and self.chk_anti_burn:
                 cfg["anti_burn_enabled"] = self.chk_anti_burn.isChecked()
-            if hasattr(self, "combo_anti_burn_mode") and self.combo_anti_burn_mode and self.combo_anti_burn_mode.currentData() is not None:
-                cfg["anti_burn_mode"] = self.combo_anti_burn_mode.currentData()
+            cfg["anti_burn_mode"] = 2
             if hasattr(self, "spin_anti_burn_min") and self.spin_anti_burn_min:
                 cfg["anti_burn_interval_min"] = self.spin_anti_burn_min.value()
             if hasattr(self, "spin_anti_burn_hold_min") and self.spin_anti_burn_hold_min:
@@ -302,8 +379,36 @@ class MainWindowConfigLifecycleMixin:
                 cfg["robust_trace_enabled"] = self.chk_robust_trace.isChecked()
             if hasattr(self, "btn_prevent_screensaver") and self.btn_prevent_screensaver:
                 cfg["prevent_screensaver_enabled"] = self.btn_prevent_screensaver.isChecked()
+            if hasattr(self, "btn_auto_release_on_finish") and self.btn_auto_release_on_finish:
+                cfg["auto_release_protection_on_finish"] = self.btn_auto_release_on_finish.isChecked()
+            if hasattr(self, "chk_max_runtime") and self.chk_max_runtime:
+                cfg["max_runtime_enabled"] = self.chk_max_runtime.isChecked()
+            if hasattr(self, "spin_max_runtime_min") and self.spin_max_runtime_min:
+                cfg["max_runtime_minutes"] = self.spin_max_runtime_min.value()
             if hasattr(self, "tbl_scenarios") and self.tbl_scenarios:
                 cfg["scenario_columns_visible"] = self.tbl_scenarios.get_column_visibility_state()
+            if hasattr(self, "btn_lock_scenario_order") and self.btn_lock_scenario_order:
+                cfg["scenario_order_locked"] = self.btn_lock_scenario_order.isChecked()
+            if hasattr(self, "btn_lock_layout") and self.btn_lock_layout:
+                cfg["layout_locked"] = self.btn_lock_layout.isChecked()
+            # Sync actual current dock placement for playback & options
+            if hasattr(self, "dock_playback") and self.dock_playback:
+                if self.dock_playback.isFloating():
+                    self._playback_position = "float"
+                else:
+                    area = self.dockWidgetArea(self.dock_playback)
+                    self._playback_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
+            if hasattr(self, "_playback_position"):
+                cfg["playback_position"] = self._playback_position
+
+            if hasattr(self, "dock_options") and self.dock_options:
+                if self.dock_options.isFloating():
+                    self._options_position = "float"
+                else:
+                    area = self.dockWidgetArea(self.dock_options)
+                    self._options_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
+            if hasattr(self, "_options_position"):
+                cfg["options_position"] = self._options_position
 
             self._cached_config = cfg
 
@@ -377,22 +482,18 @@ class MainWindowConfigLifecycleMixin:
             self._save_app_config()
             mins = self.spin_anti_burn_min.value() if hasattr(self, "spin_anti_burn_min") else 5
             hold_mins = self.spin_anti_burn_hold_min.value() if hasattr(self, "spin_anti_burn_hold_min") else 1
-            mode = self.anti_burn_overlay.get_mode()
-            mode_name = "앱 창" if mode == 1 else "데스크탑 전체 화면"
+            if hasattr(self, "anti_burn_overlay") and self.anti_burn_overlay:
+                self.anti_burn_overlay.set_mode(2)
+            mode_name = "데스크탑 전체 화면"
             if checked:
-                self._append_log("INFO", f"🖥️ [모니터 번인 방지] 모드 {mode}({mode_name}) {mins}분 주기 / {hold_mins}분 블랙 유지 화면 전환 활성화 (조작 간섭 없음)")
+                self._append_log("INFO", f"🖥️ [모니터 번인 방지] {mode_name} {mins}분 주기 / {hold_mins}분 블랙 유지 화면 전환 활성화 (조작 간섭 없음)")
             else:
                 self._append_log("INFO", "🖥️ [모니터 번인 방지] 비활성화됨")
 
     def _on_anti_burn_mode_changed(self, index: int):
-        if not hasattr(self, "combo_anti_burn_mode") or not self.combo_anti_burn_mode:
-            return
-        mode = self.combo_anti_burn_mode.itemData(index)
         if hasattr(self, "anti_burn_overlay") and self.anti_burn_overlay:
-            self.anti_burn_overlay.set_mode(mode)
+            self.anti_burn_overlay.set_mode(2)
         self._save_app_config()
-        mode_name = "앱 창" if mode == 1 else "데스크탑 전체 화면 (해상도 무관)"
-        self._append_log("INFO", f"🖥️ [모니터 번인 방지] 모드 {mode} ({mode_name}) 설정됨")
 
     def _on_test_anti_burn(self):
         if not hasattr(self, "anti_burn_overlay") or not self.anti_burn_overlay:
@@ -401,8 +502,9 @@ class MainWindowConfigLifecycleMixin:
             self.anti_burn_overlay.stop_transition()
             self._append_log("INFO", "🖥️ [모니터 번인 방지] 번인 방지 테스트 중지됨")
         else:
-            mode = self.anti_burn_overlay.get_mode()
-            mode_name = "모드 1 (앱 창)" if mode == 1 else "모드 2 (데스크탑 전체 화면)"
+            if hasattr(self, "anti_burn_overlay") and self.anti_burn_overlay:
+                self.anti_burn_overlay.set_mode(2)
+            mode_name = "데스크탑 전체 화면"
             hold_mins = self.spin_anti_burn_hold_min.value() if hasattr(self, "spin_anti_burn_hold_min") else 1
             self._append_log("INFO", f"🖥️ [모니터 번인 방지] {mode_name} 블랙 화면 전환 효과 테스트 시작 ({hold_mins}분 유지, 조작 간섭 없음)")
             self.anti_burn_overlay.start_transition()
@@ -423,6 +525,23 @@ class MainWindowConfigLifecycleMixin:
     def _on_anti_burn_hold_changed(self, val: int):
         if hasattr(self, "anti_burn_overlay") and self.anti_burn_overlay:
             self.anti_burn_overlay.set_hold_minutes(val)
+            self._save_app_config()
+
+    def _on_toggle_max_runtime(self, checked: bool):
+        mins = self.spin_max_runtime_min.value() if hasattr(self, "spin_max_runtime_min") else 20
+        status_str = f"활성화 (제한: {mins}분)" if checked else "비활성화"
+        self._append_log("INFO", f"⏱️ [루프 시간 제한] 시나리오 최대 실행 시간 제한이 {status_str}되었습니다.")
+        if hasattr(self, "runner") and self.runner and self.runner.isRunning():
+            seconds = (mins * 60.0) if checked else 0.0
+            self.runner.set_max_runtime_seconds(seconds)
+        if hasattr(self, "_save_app_config"):
+            self._save_app_config()
+
+    def _on_max_runtime_changed(self, val: int):
+        if hasattr(self, "chk_max_runtime") and self.chk_max_runtime and self.chk_max_runtime.isChecked():
+            if hasattr(self, "runner") and self.runner and self.runner.isRunning():
+                self.runner.set_max_runtime_seconds(val * 60.0)
+        if hasattr(self, "_save_app_config"):
             self._save_app_config()
 
     def __del__(self):

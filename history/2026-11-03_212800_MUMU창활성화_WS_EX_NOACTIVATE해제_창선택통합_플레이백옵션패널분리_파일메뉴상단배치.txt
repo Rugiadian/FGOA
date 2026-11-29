@@ -1,0 +1,67 @@
+[작업 일시] 2026-11-03 21:28:00
+[요청 사항]
+1. MUMU 플레이어 창이 다른 앱보다 상위에 올라오지 않고 뒤로 가려지는 현상 해결: UI 상단의 '창 활성화' 버튼을 누르면 속성을 복원하게 할 것.
+2. UI 개선 사항: '창 선택' 기능 안으로 '가상 캔버스', '기준 이미지 등록' 기능을 넣을 것.
+3. UI 개선 사항: 플레이백 메뉴와 그 외 기능을 패널로 분리할 것.
+   - 시나리오 재생 (전체 시작, 선택 시작, 일시 정지, 정지, 단일 스탭, 반복실행, 루프간격)을 하나의 패널로 분리.
+   - 기타 도구 (조작 시각화, 전역 플로팅 정지, 백그라운드 제어, 안티밴 설정, 번인 방지, 화면보호기 차단)를 별도의 실행 옵션 패널로 분리.
+4. UI 개선 사항: 시나리오 메뉴에서 파일 열기, 저장, 다른이름으로 저장은 UI 최상단의 '대상 게임창' 왼쪽에 배치.
+
+[원인 분석]
+1. MUMU 플레이어 창 가려짐 현상:
+   - 백그라운드 모드 또는 비활성 입력 시 `InputController.ensure_no_activate_style()`에 의해 윈도우 스타일 `WS_EX_NOACTIVATE` (0x08000000) 및 `LockSetForegroundWindow(1)`가 주입됨.
+   - 이 속성이 부여된 창은 Windows OS 레벨에서 마우스 클릭이나 창 전환 시 포그라운드 활성화가 영구 차단되어 다른 창 뒤로 가려지는 문제가 발생함.
+   - 기존 FGOA에는 이 속성을 제거(정상 윈도우 스타일로 복구)해 주는 메서드가 누락되어 있었음.
+
+[해결 및 변경 내용]
+1. `WS_EX_NOACTIVATE` 복구 기능 구현:
+   - `core/input_controller.py`:
+     * `remove_no_activate_style(cls, hwnd: int)` 메서드 추가.
+     * 타겟 HWND 및 최상위 루트 윈도우(`GA_ROOT`)의 `WS_EX_NOACTIVATE` (0x08000000) 플래그를 비트 연산으로 제거 후 `SetWindowLong` 및 `SetWindowPos(SWP_FRAMECHANGED)` 적용.
+     * `LockSetForegroundWindow(2)`(LSFW_UNLOCK)를 호출하여 포그라운드 잠금 해제.
+   - `core/window_manager.py`:
+     * `bring_to_foreground(hwnd)` 호출 시 사전에 `remove_no_activate_style(hwnd)`를 호출하도록 연동.
+   - `core/runner.py`:
+     * 오토 정지/종료(finally) 및 백그라운드 모드 해제 시 타겟 창의 `remove_no_activate_style(hwnd)`를 자동 호출하여 윈도우 원래 속성 복원 보장.
+   - `ui/main_window_parts/target_manager.py`:
+     * '창 활성화' 버튼(`_on_focus_target_window`) 클릭 시 `remove_no_activate_style(hwnd)`를 명시적으로 실행한 뒤 포그라운드로 복원 및 상태바 알림 표시.
+
+2. '창 선택' 통합 및 다이얼로그 확장:
+   - `ui/window_picker_dialog.py`:
+     * Tab 3: "🎨 가상 캔버스 타겟" (해상도 스핀박스 및 1080p, 900p, 720p 프리셋 원클릭 설정).
+     * Tab 4: "🖼️ 기준 이미지 등록" (기준 이미지 파일 선택, 레퍼런스 갤러리 탐색, 이미지 해상도 자동 감지).
+     * 탭 선택 후 '선택 완료' 클릭 시 가상 캔버스 실행 또는 기준 해상도 등록이 원스톱으로 처리됨.
+   - `ui/main_window.py` & `ui/main_window_parts/target_manager.py`:
+     * 상단 '창 선택' 버튼을 `🎯 창 선택 ▼` 드롭다운 메뉴로 통합.
+       - 🖥️ 실행 중인 창 선택... (기본 창 목록 탭)
+       - 🎨 가상 캔버스 타겟 열기 (가상 캔버스 탭 직접 열기)
+       - 🖼️ 기준 이미지 등록 (파일 선택)...
+       - 🖼️ 레퍼런스 갤러리에서 기준 이미지 선택...
+       - 📐 해상도 수동 직접 입력...
+     * 기존 코드 및 테스트와의 하위 호환성을 위해 `btn_register_ref_img`, `btn_virtual_canvas` 속성은 상단 프레임 내에 유지.
+
+3. 시나리오 재생 컨트롤 패널과 기타 옵션 패널 분리:
+   - **시나리오 재생 컨트롤 패널 (`self.playback_toolbar`)**:
+     * 구성 요소: `▶ 시나리오 재생:` 레이블, `⬆️ 상단 배치` 토글 버튼, `전체 시작 (F5)`, `선택 시작 (Shift+F5)`, `일시정지 (Shift+F6)`, `정지 (F6)`, `단일 스텝 (F7)`, `반복 실행 (spin_loops)`, `루프 간격 (spin_loop_delay)`, `실행 상태 배지 (lbl_run_status)`.
+     * 상단/하단 원클릭 위치 전환 및 메뉴 연동 유지.
+   - **실행 옵션 및 도구 패널 (`self.options_toolbar`)**:
+     * 구성 요소: `⚙️ 실행 옵션:` 레이블, `🎯 조작 시각화`, `🛑 전역 플로팅 정지`, `👻 백그라운드 제어`, `🛡️ 안티밴 설정...`, `🖥️ 번인 방지` (모드, 주기, 유지시간, 테스트), `☕ 화면보호기 차단`.
+     * 메인 윈도우 하단 툴바 영역에 독립 배치되어 재생 컨트롤과 시각적으로 깔끔하게 분리.
+   - 상단 메뉴의 [패널 표시] 항목에 `시나리오 재생 컨트롤`과 `실행 옵션 및 도구` 개별 표시/숨김 토글 지원.
+
+4. 프로젝트 파일 메뉴 (열기, 저장, 다른이름 저장) 상단 좌측 배치:
+   - 최상단 `🎯 대상 게임 창:`의 바로 왼쪽에 `📂 열기 (Ctrl+O)`, `💾 저장 (Ctrl+S)`, `💾 다른이름 저장 (Ctrl+Shift+S)` 배치.
+   - 좌측 시나리오 목록 툴바의 중복 버튼 제거로 목록 화면의 세로 공간 및 가독성 확보.
+   - `Ctrl+O`, `Ctrl+Shift+S` 글로벌 단축키 추가 등록.
+
+[검증 및 테스트]
+- `tests/test_user_ui_and_mumu_focus_fix.py`: 신규 테스트 5건 작성 및 전체 통과.
+- `tests/test_builtin_playback_position.py`: 플레이백 툴바 빌트인 및 상하단 이동 호환성 통과 (7/7).
+- `tests/test_new_enhancements.py`: 7/7 전체 통과.
+- `tests/test_latest_5_user_enhancements.py`: 5/5 전체 통과.
+- `tests/test_background_mode.py`: 백그라운드 모드 및 속성 복원 11/11 전체 통과.
+- `tests/test_dock_split_retry_log_and_global_stop.py`: 6/6 전체 통과.
+- `tests/test_burn_in_mode2_and_playbar.py`: 5/5 전체 통과.
+- `tests/test_bottom_playback_buttons_ui.py`: 4/4 전체 통과.
+- `tests/test_virtual_canvas_and_recent_file.py`: 5/5 전체 통과.
+- `tests/test_presets_and_layouts.py`: 10/10 전체 통과.

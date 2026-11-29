@@ -169,6 +169,33 @@ class TestBackgroundMode(unittest.TestCase):
         self.assertTrue(res)
         mock_restore_fg.assert_called_once_with(9999)
 
+    @patch("core.input_controller.win32gui.IsWindow", return_value=True)
+    @patch("core.input_controller.win32gui.ChildWindowFromPoint", return_value=0)
+    @patch("core.input_controller.win32api.PostMessage")
+    @patch("core.input_controller.InputController.restore_foreground_window")
+    @patch("core.input_controller.win32gui.GetForegroundWindow")
+    @patch("core.input_controller.InputController._is_target_or_descendant", return_value=False)
+    def test_post_click_does_not_hijack_user_window_switch(self, mock_is_target, mock_get_fg, mock_restore_fg, mock_post, mock_child, mock_is_win):
+        """Verify that if user deliberately clicks another task (e.g. Slack 7777), FGOA does not snatch focus back."""
+        mock_get_fg.side_effect = [9999, 7777]
+
+        res = InputController.post_click_at(hwnd=1234, rel_x=100, rel_y=200)
+        self.assertTrue(res)
+        # Should NOT restore foreground because 7777 is not the target emulator
+        mock_restore_fg.assert_not_called()
+
+    def test_foreground_lock_manager_lifecycle(self):
+        """Verify ForegroundLockManager enables and restores lock timeout without crashing."""
+        from core.power_manager import ForegroundLockManager
+        # Test enable and restore
+        enabled = ForegroundLockManager.enable_foreground_lock(lock_timeout_ms=200000)
+        self.assertTrue(enabled)
+        self.assertTrue(ForegroundLockManager.is_locked())
+
+        restored = ForegroundLockManager.restore_foreground_lock()
+        self.assertTrue(restored)
+        self.assertFalse(ForegroundLockManager.is_locked())
+
     def test_background_mode_suppresses_action_overlay(self):
         """Verify that action visual overlay popup is suppressed during background mode to prevent focus theft."""
         from ui.main_window import MainWindow

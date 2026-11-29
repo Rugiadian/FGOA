@@ -1,0 +1,36 @@
+================================================================================
+FGOA 작업 내역 기록
+================================================================================
+
+[일시 / Timestamp]
+- 시작 일시: 2026-11-09 15:56:46
+- 완료 일시: 2026-11-09 16:04:30
+
+[요청 내용 / User Request]
+마지막에 사용한 레이아웃 기억하고 재실행시 적용. 기본 레이아웃 선택 기능 추가.
+
+[결과 요약 / Summary of Results]
+1. 마지막 사용 레이아웃 기억 및 재실행 시 자동 복원:
+   - 레이아웃 전환(`apply_layout`) 및 커스텀 레이아웃 저장 시 즉시 `_save_app_config()`를 호출하여 `layout_name` 및 `dock_layout_state`가 설정 파일(`fgoa_config_*.json`)에 실시간 영구 보존되도록 개선.
+   - 앱 초기화(`_init_layout_and_docks`) 시 마지막에 사용했던 레이아웃 프리셋 또는 사용자 정의 레이아웃을 뼈대로 먼저 적용한 뒤, 사용자가 미세 조정한 도크 배치/크기(`_saved_dock_state`)를 그 위에 복원하도록 개선.
+   - 콤보박스(`combo_layout`)의 선택 상태가 마지막에 사용하던 레이아웃으로 정확히 동기화되도록 보장.
+
+2. 기본 레이아웃 선택 기능 추가:
+   - `ui/main_window.py`: 상단 Row 2 툴바(`combo_layout` 바로 옆)에 `btn_default_layout` ("📐 기본 레이아웃 ▼") 버튼 및 드롭다운 메뉴 추가.
+   - 버튼 클릭 및 드롭다운 메뉴를 통해 기본 3열, 인식 조건/액션 나란히, 와이드(하단 콘솔), 세로 분할, 2 by 3, 탭 묶음, 인스펙터 전면 등 기본 레이아웃을 마우스 원클릭으로 손쉽게 선택/적용 가능.
+   - "📌 현재 레이아웃을 기본값으로 지정" 옵션을 추가하여, 사용자가 원하는 특정 레이아웃을 기본 시작 레이아웃(`default_layout_name`)으로 설정 및 영구 저장할 수 있도록 지원.
+   - 콤보박스(`combo_layout`) 드롭다운 목록에도 "📌 현재 레이아웃을 기본값으로 지정" 항목 추가.
+   - `ui/theme.py`: 라이트/다크 테마 QSS에 `QPushButton#btn_default_layout` 스타일 적용.
+
+3. 단위 테스트 및 검증:
+   - `tests/test_last_layout_and_default_selection.py`: 기본 레이아웃 버튼/드롭다운 메뉴 존재 및 동작, 기본 레이아웃 지정/영구 저장, 마지막 사용 레이아웃의 재실행 시 복원 검증 등 5개 테스트 작성 및 통과 (5/5 pass).
+   - 기존 레이아웃 관련 테스트 스위트 28개 전체 통과 확인 (28/28 pass).
+
+[영향 파일 목록 / Affected Files]
+- ui/main_window.py (수정: btn_default_layout 생성 및 드롭다운 메뉴 구성, default_layout_name 초기화)
+- ui/main_window_parts/layout_theme_manager.py (수정: _init_layout_and_docks 복원 순서 개선, apply_layout 실시간 저장, _on_select_default_layout, _set_current_as_default_layout 추가)
+- ui/main_window_parts/config_lifecycle.py (수정: default_layout_name 로드 및 저장 연동)
+- ui/theme.py (수정: btn_default_layout 라이트/다크 QSS 스타일 적용)
+- tests/test_last_layout_and_default_selection.py (신규 생성: 마지막 레이아웃 복원 및 기본 레이아웃 선택 단위 테스트)
+- history/2026-11-09_160415_마지막사용_레이아웃_기억_및_기본레이아웃_선택기능_추가.txt (신규 생성: 작업 내역 로그)
+================================================================================

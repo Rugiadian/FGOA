@@ -11,7 +11,7 @@ from core.window_manager import WindowManager
 from core.evaluator import ConditionEvaluator
 from core.input_controller import InputController
 from core.trace_logger import TraceLogger
-from core.power_manager import PowerManager
+from core.power_manager import PowerManager, ForegroundLockManager
 
 
 class WorkflowRunner(QThread):
@@ -39,7 +39,8 @@ class WorkflowRunner(QThread):
         parent=None,
         robust_trace_enabled: bool = False,
         background_mode: bool = False,
-        prevent_screensaver_enabled: bool = True
+        prevent_screensaver_enabled: bool = True,
+        max_runtime_seconds: float = 0.0,
     ):
         super().__init__(parent)
         self.project = project
@@ -49,6 +50,14 @@ class WorkflowRunner(QThread):
         self.robust_trace_enabled = robust_trace_enabled
         self.background_mode = background_mode
         self.prevent_screensaver_enabled = prevent_screensaver_enabled
+        self.max_runtime_seconds: float = max(0.0, float(max_runtime_seconds or 0.0))
+        self.run_start_time: float = 0.0
+        self.total_paused_duration: float = 0.0
+        self.loop_start_time: float = 0.0
+        self.loop_paused_duration: float = 0.0
+        self._current_loop_str: str = ""
+        self._pause_start_time: float = 0.0
+        self._stop_reason: str = ""
         self.trace_logger = TraceLogger()
         self._next_scenario_id: Optional[str] = None
         self.current_scenario_id: Optional[str] = None
@@ -69,6 +78,15 @@ class WorkflowRunner(QThread):
     def set_background_mode(self, enabled: bool):
         """Toggle background execution mode dynamically during runtime."""
         self.background_mode = enabled
+        if self._is_running and not self._is_paused:
+            if enabled:
+                ForegroundLockManager.enable_foreground_lock()
+                if self.hwnd:
+                    InputController.ensure_no_activate_style(self.hwnd)
+            else:
+                ForegroundLockManager.restore_foreground_lock()
+                if self.hwnd:
+                    InputController.remove_no_activate_style(self.hwnd)
 
     def set_prevent_screensaver_enabled(self, enabled: bool):
         """Toggle screensaver prevention dynamically during runtime."""
@@ -141,6 +159,8 @@ class WorkflowRunner(QThread):
         while time.time() < end_time and self._is_running:
             if abort_on_pause and self._is_paused:
                 return False
+            if abort_on_pause and self._check_max_runtime_exceeded():
+                return False
             if getattr(self, "_skip_requested", False):
                 return False
             if is_main and app:
@@ -149,9 +169,51 @@ class WorkflowRunner(QThread):
             time.sleep(min(0.02, max(0.001, rem)))
         if abort_on_pause and self._is_paused:
             return False
+        if abort_on_pause and self._check_max_runtime_exceeded():
+            return False
         if getattr(self, "_skip_requested", False):
             return False
         return self._is_running
+
+    def set_max_runtime_seconds(self, seconds: float):
+        """Dynamically update maximum scenario runtime in seconds."""
+        self.max_runtime_seconds = max(0.0, float(seconds or 0.0))
+        if self._is_running and self.max_runtime_seconds > 0:
+            mins = self.max_runtime_seconds / 60.0
+            self._log("INFO", f"⏱️ [루프 시간 제한] 루프 1회 완주 시간 제한이 {mins:.1f}분으로 변경되었습니다.")
+
+    def _get_elapsed_loop_time(self) -> float:
+        """Returns the elapsed execution time for the current single loop iteration, excluding paused periods."""
+        if getattr(self, "loop_start_time", 0.0) <= 0:
+            return 0.0
+        current_paused = (time.time() - self._pause_start_time) if (self._is_paused and self._pause_start_time > 0) else 0.0
+        return max(0.0, (time.time() - self.loop_start_time) - (getattr(self, "loop_paused_duration", 0.0) + current_paused))
+
+    def _get_elapsed_run_time(self) -> float:
+        """Returns the total elapsed execution time excluding paused periods."""
+        if self.run_start_time <= 0:
+            return 0.0
+        current_paused = (time.time() - self._pause_start_time) if (self._is_paused and self._pause_start_time > 0) else 0.0
+        return max(0.0, (time.time() - self.run_start_time) - (self.total_paused_duration + current_paused))
+
+    def _check_max_runtime_exceeded(self) -> bool:
+        """
+        Returns True and triggers stop if the current single loop iteration has exceeded
+        the maximum runtime limit (per-loop timeout).
+        """
+        if not self._is_running:
+            return True
+        if self.max_runtime_seconds > 0 and getattr(self, "loop_start_time", 0.0) > 0:
+            elapsed = self._get_elapsed_loop_time()
+            if elapsed >= self.max_runtime_seconds:
+                mins = self.max_runtime_seconds / 60.0
+                dur_str = self._format_duration(elapsed)
+                loop_tag = f"루프 {getattr(self, '_current_loop_str', '')}" if getattr(self, "_current_loop_str", "") else "현재 루프"
+                self._log("WARN", f"⏱️ [루프 시간 초과] {loop_tag} 1회 완주 소요 시간({mins:.1f}분 제한)이 초과되어 안전하게 자동 정지합니다. (이번 회차 소요: {dur_str})")
+                self._stop_reason = "루프 시간 제한 완료"
+                self._is_running = False
+                return True
+        return False
 
     def _wait_while_paused(self) -> bool:
         """
@@ -164,6 +226,7 @@ class WorkflowRunner(QThread):
         if not self._is_paused:
             return True
 
+        self._pause_start_time = time.time()
         self._log("INFO", f"⏸️ [일시정지] 실행이 즉시 일시정지되었습니다. (재개 대기 중...)")
         PowerManager.allow_screensaver()
         while self._is_running and self._is_paused:
@@ -171,6 +234,12 @@ class WorkflowRunner(QThread):
                 self._skip_requested = False
                 break
             self.sleep_interruptible(0.03, abort_on_pause=False)
+
+        if self._pause_start_time > 0:
+            paused_delta = max(0.0, time.time() - self._pause_start_time)
+            self.total_paused_duration += paused_delta
+            self.loop_paused_duration = getattr(self, "loop_paused_duration", 0.0) + paused_delta
+            self._pause_start_time = 0.0
 
         if not self._is_running:
             return False
@@ -209,15 +278,29 @@ class WorkflowRunner(QThread):
     def run(self):
         if self.prevent_screensaver_enabled:
             PowerManager.prevent_screensaver()
+        if getattr(self, "background_mode", False):
+            ForegroundLockManager.enable_foreground_lock()
+            if self.hwnd:
+                InputController.ensure_no_activate_style(self.hwnd)
         try:
             self._run_internal()
         finally:
             self._is_running = False
             PowerManager.allow_screensaver()
+            ForegroundLockManager.restore_foreground_lock()
+            if self.hwnd:
+                try:
+                    InputController.remove_no_activate_style(self.hwnd)
+                except Exception:
+                    pass
 
     def _run_internal(self):
         self._is_running = True
         self._is_paused = False
+        self.run_start_time = time.time()
+        self.total_paused_duration = 0.0
+        self._pause_start_time = 0.0
+        self._stop_reason = ""
 
         # Create a new unique trace log folder for this scenario execution
         if getattr(self, "robust_trace_enabled", False) and hasattr(self, "trace_logger"):
@@ -226,6 +309,9 @@ class WorkflowRunner(QThread):
 
         mode_tag = " [👻 백그라운드 모드]" if getattr(self, "background_mode", False) else ""
         self._log("INFO", f"=== 시나리오 실행 시작 (타겟 HWND: {self.hwnd}){mode_tag} ===")
+        if self.max_runtime_seconds > 0:
+            mins = self.max_runtime_seconds / 60.0
+            self._log("INFO", f"⏱️ [루프 시간 제한] 최대 실행 시간 제한: {mins:.1f}분")
 
         target_win = WindowManager.get_window_info(self.hwnd)
         if not target_win:
@@ -240,12 +326,18 @@ class WorkflowRunner(QThread):
         current_loop = 1
 
         while self._is_running:
+            loop_str = f"{current_loop}/{total_loops}" if total_loops > 0 else f"{current_loop}/무한"
+            self._current_loop_str = loop_str
+            loop_start_time = time.time()
+            self.loop_start_time = loop_start_time
+            self.loop_paused_duration = 0.0
+
+            if self._check_max_runtime_exceeded():
+                break
             if self.prevent_screensaver_enabled:
                 PowerManager.prevent_screensaver()
-            loop_start_time = time.time()
             if getattr(self, "robust_trace_enabled", False) and hasattr(self, "trace_logger"):
                 self.trace_logger.current_loop_index = current_loop
-            loop_str = f"{current_loop}/{total_loops}" if total_loops > 0 else f"{current_loop}/무한"
             self.sig_loop_progress.emit(current_loop, total_loops)
             self._log("INFO", f"--- 루프 회차 {loop_str} 시작 ---")
 
@@ -262,6 +354,8 @@ class WorkflowRunner(QThread):
             loop_counters = {}  # {loop_start_id: int}
 
             while self._is_running and current_index < len(scenarios):
+                if self._check_max_runtime_exceeded():
+                    break
                 scen = scenarios[current_index]
                 self.current_scenario_id = scen.id
 
@@ -428,6 +522,8 @@ class WorkflowRunner(QThread):
                 interrupted_by_pause_jump = False
 
                 while attempt < max_attempts and self._is_running:
+                    if self._check_max_runtime_exceeded():
+                        break
                     # [Pause Check 1]: Check before evaluating
                     if self._is_paused:
                         if not self._wait_while_paused():
@@ -533,15 +629,18 @@ class WorkflowRunner(QThread):
                         total_count = len(point_results)
                         fail_count = sum(1 for p in point_results if not p.get("passed", False))
                         is_or = eff_cond and (str(getattr(eff_cond, "logic_operator", "AND")).strip().upper() in ("OR", "ANY") or "하나라도" in str(getattr(eff_cond, "logic_operator", "AND")))
+                        has_not_match = eff_cond and any(getattr(p, "match_mode", "match") == "not_match" for p in eff_cond.points)
+                        term = "조건 충족" if has_not_match else "일치"
                         if is_or and total_count > 0:
-                            rule_tag = f" - {passed_count}/{total_count}개 일치, OR 충족"
+                            rule_tag = f" - {passed_count}/{total_count}개 {term}, OR 충족"
                         elif eff_cond and total_count > 0:
-                            rule_tag = f" - {total_count}/{total_count}개 일치, AND 충족"
+                            rule_tag = f" - {total_count}/{total_count}개 {term}, AND 충족"
                         else:
                             rule_tag = ""
                         mismatch_info = ConditionEvaluator.format_mismatch_log(point_results) if fail_count > 0 else ""
                         mismatch_str = f" [MISMATCH:{fail_count}]{mismatch_info}[/MISMATCH]" if mismatch_info else ""
-                        self._log("SUCCESS", f"[#{scen.step_number}] '{scen.name}' 조건 일치! (판정: 성공{rule_tag}){mismatch_str}")
+                        match_title = "조건 충족" if has_not_match else "조건 일치"
+                        self._log("SUCCESS", f"[#{scen.step_number}] '{scen.name}' {match_title}! (판정: 성공{rule_tag}){mismatch_str}")
 
                     if scen.on_match == "execute":
                         # Check pause before executing actions
@@ -654,6 +753,10 @@ class WorkflowRunner(QThread):
             self._log("INFO", f"⏱️ [루프 소요 시간] 루프 {loop_str} 완료 (소요: {dur_str})")
             self.sig_loop_completed.emit(current_loop, total_loops, loop_duration)
 
+            # Reset per-loop timer for the delay before next loop
+            self.loop_start_time = 0.0
+            self.loop_paused_duration = 0.0
+
             if not self._is_running:
                 break
 
@@ -667,7 +770,7 @@ class WorkflowRunner(QThread):
                     break
 
         self._is_running = False
-        self.sig_finished.emit("완료")
+        self.sig_finished.emit(self._stop_reason or "완료")
         self._log("INFO", "=== 시나리오 실행 종료 ===")
 
     def _execute_actions(self, scenario: Scenario):
@@ -684,7 +787,7 @@ class WorkflowRunner(QThread):
             self._log("USER", f"  [액션 로그] {scen_log}")
 
         for act_idx, act in enumerate(actions):
-            if not self._is_running:
+            if not self._is_running or self._check_max_runtime_exceeded():
                 break
 
             if getattr(self, "_skip_requested", False):
@@ -719,7 +822,7 @@ class WorkflowRunner(QThread):
                 act_offset_range = getattr(self.project, "anti_ban_coord_weak", 5)
                 coord_str = f" [좌표 약 ±{act_offset_range}px]"
 
-            orig_t = act.delay_seconds if act.action_type == "delay" else getattr(act, "delay_seconds", 0.0)
+            orig_t = act.delay_seconds if act.action_type == "delay" else 0.0
             if act.action_type == "delay":
                 sleep_total = round(orig_t + jitter, 2) if should_anti_ban else orig_t
                 if should_anti_ban and jitter > 0:

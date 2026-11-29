@@ -39,10 +39,9 @@ class TestEnhancements20260929(unittest.TestCase):
         inspector.set_scenario(self.scen, project=self.project)
 
         self.assertTrue(hasattr(inspector, "btn_new_seq"))
-        self.assertTrue(hasattr(inspector, "btn_clear_seq"))
+        self.assertFalse(hasattr(inspector, "btn_clear_seq"))
         self.assertTrue(hasattr(inspector, "btn_clear_act"))
         self.assertEqual(inspector.btn_new_seq.text(), "✨ 새로 만들기")
-        self.assertEqual(inspector.btn_clear_seq.text(), "🧹 클리어")
         self.assertEqual(inspector.btn_clear_act.text(), "🧹 전체 클리어")
 
     @patch.object(QInputDialog, "getText", return_value=("전투 액션 묶음", True))

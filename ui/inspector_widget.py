@@ -187,9 +187,10 @@ class InspectorWidget(QWidget):
         upper_layout.setContentsMargins(4, 4, 4, 4)
         upper_layout.setSpacing(6)
 
-        # 1.1 Header Card (Compact: 실행 순서, 고유 번호, 활성, 이름) inside scroll area
+        # 1.1 Header Card (인식조건 패널에서 시나리오 노드 정보: 고유아이디, 시나리오 활성화, id, 이름, 노드 유형, 색상설정, 노드 스냅샷 제외)
         self.header_card = self._create_header_card()
-        upper_layout.addWidget(self.header_card, 0)
+        self.header_card.hide()
+        # upper_layout.addWidget(self.header_card, 0)  # Condition panel focuses purely on Condition & Branching
 
         self.condition_card = self._create_condition_card()
         upper_layout.addWidget(self.condition_card, 0)
@@ -530,15 +531,10 @@ class InspectorWidget(QWidget):
         self.btn_save_as_cond.clicked.connect(self._on_save_as_new_condition)
         cond_btn_flow.addWidget(self.btn_save_as_cond)
 
-        self.btn_unlink_cond = QPushButton("🔓 연결 해제")
-        self.btn_unlink_cond.setToolTip("연결된 공용 인식조건 모듈을 해제하고 인스턴트 인식 조건으로 복제합니다.")
+        self.btn_unlink_cond = QPushButton("🔓 인스턴스로 전환")
+        self.btn_unlink_cond.setToolTip("연결된 공용 인식조건 모듈을 해제하고 독립 인스턴스로 전환합니다.")
         self.btn_unlink_cond.clicked.connect(self._on_unlink_condition)
         cond_btn_flow.addWidget(self.btn_unlink_cond)
-
-        self.btn_manage_cond = QPushButton("⚙️ 모듈 관리...")
-        self.btn_manage_cond.setToolTip("등록된 모듈(인식조건, 액션시퀀스) 관리 탭으로 이동")
-        self.btn_manage_cond.clicked.connect(self._on_manage_conditions)
-        cond_btn_flow.addWidget(self.btn_manage_cond)
 
         layout.addWidget(cond_btn_widget)
 
@@ -618,10 +614,6 @@ class InspectorWidget(QWidget):
         btn_add_pt = QPushButton("➕ 포인트 추가")
         btn_add_pt.clicked.connect(self._on_add_point)
         btn_flow_layout.addWidget(btn_add_pt)
-
-        btn_del_pt = QPushButton("🗑️ 선택 삭제")
-        btn_del_pt.clicked.connect(self._on_delete_point)
-        btn_flow_layout.addWidget(btn_del_pt)
 
         btn_test_cond = QPushButton("⚡ 판정 테스트")
         btn_test_cond.setStyleSheet("color: #16a34a; font-weight: bold;")
@@ -812,25 +804,15 @@ class InspectorWidget(QWidget):
         self.btn_new_seq.clicked.connect(self._on_new_sequence)
         seq_btn_flow.addWidget(self.btn_new_seq)
 
-        self.btn_clear_seq = QPushButton("🧹 클리어")
-        self.btn_clear_seq.setToolTip("현재 액션 시퀀스의 모든 액션을 삭제(클리어)합니다.")
-        self.btn_clear_seq.clicked.connect(self._on_clear_actions)
-        seq_btn_flow.addWidget(self.btn_clear_seq)
-
         self.btn_save_as_seq = QPushButton("💾 시퀀스로 등록...")
         self.btn_save_as_seq.setToolTip("현재 시나리오의 액션 목록을 재사용 가능한 '액션 시퀀스 모듈'로 등록하고 연결합니다.")
         self.btn_save_as_seq.clicked.connect(self._on_save_as_new_sequence)
         seq_btn_flow.addWidget(self.btn_save_as_seq)
 
-        self.btn_unlink_seq = QPushButton("🔓 연결 해제")
-        self.btn_unlink_seq.setToolTip("연결된 공용 시퀀스를 해제하고 인스턴트 액션 시퀀스로 복제합니다.")
+        self.btn_unlink_seq = QPushButton("🔓 인스턴스로 전환")
+        self.btn_unlink_seq.setToolTip("연결된 공용 시퀀스를 해제하고 독립 인스턴스로 전환합니다.")
         self.btn_unlink_seq.clicked.connect(self._on_unlink_sequence)
         seq_btn_flow.addWidget(self.btn_unlink_seq)
-
-        self.btn_manage_seq = QPushButton("⚙️ 모듈 관리...")
-        self.btn_manage_seq.setToolTip("등록된 모듈(인식조건, 액션시퀀스) 관리 탭으로 이동")
-        self.btn_manage_seq.clicked.connect(self._on_manage_conditions)
-        seq_btn_flow.addWidget(self.btn_manage_seq)
 
         layout.addWidget(seq_btn_widget)
 
@@ -838,44 +820,61 @@ class InspectorWidget(QWidget):
         self.lbl_seq_status.setStyleSheet("color: #64748b; font-size: 8pt; padding: 1px 2px;")
         layout.addWidget(self.lbl_seq_status)
 
-        # 2. Quick Add Buttons & Recording (Responsive FlowLayout)
-        add_bar_widget = QWidget()
-        add_bar_flow = FlowLayout(add_bar_widget, margin=0, spacing=4)
+        # 2-1. [그룹 1] 노드 추가 그룹 (FlowLayout)
+        add_node_widget = QWidget()
+        add_node_flow = FlowLayout(add_node_widget, margin=0, spacing=4)
 
         btn_add_click = QPushButton("🖱️+클릭")
         btn_add_click.clicked.connect(lambda: self._on_quick_add_action("mouse_click"))
-        add_bar_flow.addWidget(btn_add_click)
+        add_node_flow.addWidget(btn_add_click)
 
         btn_add_drag = QPushButton("↔️+드래그")
         btn_add_drag.clicked.connect(lambda: self._on_quick_add_action("mouse_drag"))
-        add_bar_flow.addWidget(btn_add_drag)
+        add_node_flow.addWidget(btn_add_drag)
 
         btn_add_key = QPushButton("⌨️+키")
         btn_add_key.clicked.connect(lambda: self._on_quick_add_action("key_press"))
-        add_bar_flow.addWidget(btn_add_key)
+        add_node_flow.addWidget(btn_add_key)
 
         btn_add_text = QPushButton("📝+텍스트")
         btn_add_text.clicked.connect(lambda: self._on_quick_add_action("text_type"))
-        add_bar_flow.addWidget(btn_add_text)
+        add_node_flow.addWidget(btn_add_text)
 
         btn_add_delay = QPushButton("⏳+대기")
         btn_add_delay.clicked.connect(lambda: self._on_quick_add_action("delay"))
-        add_bar_flow.addWidget(btn_add_delay)
+        add_node_flow.addWidget(btn_add_delay)
 
         btn_add_log = QPushButton("💬+로그")
         btn_add_log.clicked.connect(lambda: self._on_quick_add_action("log_message"))
-        add_bar_flow.addWidget(btn_add_log)
+        add_node_flow.addWidget(btn_add_log)
+
+        self.btn_add_beep = QPushButton("🔔+비프음")
+        self.btn_add_beep.setToolTip("비프음(Beep) 알림 액션을 추가합니다.")
+        self.btn_add_beep.clicked.connect(lambda: self._on_quick_add_action("sound_beep"))
+        add_node_flow.addWidget(self.btn_add_beep)
+
+        self.btn_copy_act = QPushButton("📋 가져오기...")
+        self.btn_copy_act.setToolTip("다른 시나리오의 액션 시퀀스를 복사해와서 조합합니다.")
+        self.btn_copy_act.clicked.connect(self._on_copy_actions_from_other)
+        add_node_flow.addWidget(self.btn_copy_act)
+
+        layout.addWidget(add_node_widget)
+
+        # 2-2. [그룹 2] 조작 녹화, 이미지에서 좌표지정 (줄바꿈 - FlowLayout)
+        coord_rec_widget = QWidget()
+        coord_rec_flow = FlowLayout(coord_rec_widget, margin=0, spacing=4)
 
         btn_record = QPushButton("⏺️ 조작 녹화")
         btn_record.setStyleSheet("color: #dc2626; font-weight: bold;")
         btn_record.setToolTip("타겟 게임 창에서 직접 마우스 클릭 및 드래그를 조작하여 실시간으로 액션을 녹화합니다.")
         btn_record.clicked.connect(self._on_start_operation_recording)
-        add_bar_flow.addWidget(btn_record)
+        coord_rec_flow.addWidget(btn_record)
 
-        self.btn_copy_act = QPushButton("📋 가져오기...")
-        self.btn_copy_act.setToolTip("다른 시나리오의 액션 시퀀스를 복사해와서 조합합니다.")
-        self.btn_copy_act.clicked.connect(self._on_copy_actions_from_other)
-        add_bar_flow.addWidget(self.btn_copy_act)
+        btn_pick_coord_act = QPushButton("🎯 이미지로 좌표 지정...")
+        btn_pick_coord_act.setObjectName("btn_primary")
+        btn_pick_coord_act.setToolTip("액션 시퀀스 이미지로 좌표 지정 작업창을 열어 레퍼런스 이미지 상에서 좌표를 직접 지정 및 편집합니다.")
+        btn_pick_coord_act.clicked.connect(self._on_pick_coord_for_selected_action)
+        coord_rec_flow.addWidget(btn_pick_coord_act)
 
         # 50px Reference Thumbnail for Action (Hand)
         self.lbl_thumb_act = ClickableThumbnailLabel(
@@ -884,112 +883,86 @@ class InspectorWidget(QWidget):
         )
         self.lbl_thumb_act.clicked.connect(self._on_pick_coord_for_selected_action)
         self.lbl_thumb_act.hide()
-        add_bar_flow.addWidget(self.lbl_thumb_act)
+        coord_rec_flow.addWidget(self.lbl_thumb_act)
 
-        layout.addWidget(add_bar_widget)
+        layout.addWidget(coord_rec_widget)
 
-        # 3. Actions Table
+        # 3. Actions Table (동적 높이 지원 - 7개 컬럼: #, 유형, 좌표, 오프셋, 대기, 로그, 삭제)
         self.tbl_actions = DraggableActionsTableWidget()
-        self.tbl_actions.setColumnCount(6)
-        self.tbl_actions.setHorizontalHeaderLabels(["#", "액션 유형", "좌표 / 키 / 텍스트", "오프셋", "대기", "로그"])
+        self.tbl_actions.setColumnCount(5)
+        self.tbl_actions.setHorizontalHeaderLabels(["액션 유형", "좌표 / 키 / 텍스트 / 대기", "오프셋", "로그", "삭제"])
         self.tbl_actions.setWordWrap(True)
         self.tbl_actions.sig_row_reordered.connect(self._on_action_row_reordered)
         hdr_act = self.tbl_actions.horizontalHeader()
         hdr_act.setMinimumSectionSize(20)
-        for c in range(6):
+        for c in range(4):
             hdr_act.setSectionResizeMode(c, QHeaderView.Interactive)
-        hdr_act.resizeSection(0, 32)
-        hdr_act.resizeSection(1, 90)
-        hdr_act.resizeSection(2, 110)
-        hdr_act.resizeSection(3, 50)
-        hdr_act.resizeSection(4, 50)
-        hdr_act.resizeSection(5, 120)
+        hdr_act.setSectionResizeMode(4, QHeaderView.Fixed)
+        hdr_act.resizeSection(0, 100)
+        hdr_act.resizeSection(1, 150)
+        hdr_act.resizeSection(2, 55)
+        hdr_act.resizeSection(3, 130)
+        hdr_act.resizeSection(4, 38)
+
+
         self.tbl_actions.verticalHeader().setDefaultSectionSize(26)
         self.tbl_actions.verticalHeader().setMinimumSectionSize(22)
         self.tbl_actions.setSelectionBehavior(QTableWidget.SelectRows)
-        self.tbl_actions.setMinimumHeight(100)
-        self.tbl_actions.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.tbl_actions.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
         # 델리게이트 연결: 오프셋, 대기, 로그 열에 대해 평상시 깔끔한 텍스트 출력 및 클릭 시 즉시 인라인 편집 지원
         self.action_column_delegate = ActionColumnDelegate(self, self.tbl_actions)
+        self.tbl_actions.setItemDelegateForColumn(1, self.action_column_delegate)
+        self.tbl_actions.setItemDelegateForColumn(2, self.action_column_delegate)
         self.tbl_actions.setItemDelegateForColumn(3, self.action_column_delegate)
-        self.tbl_actions.setItemDelegateForColumn(4, self.action_column_delegate)
-        self.tbl_actions.setItemDelegateForColumn(5, self.action_column_delegate)
         self.tbl_actions.setEditTriggers(
             QAbstractItemView.DoubleClicked | QAbstractItemView.SelectedClicked | QAbstractItemView.EditKeyPressed
         )
         self.tbl_actions.cellClicked.connect(self._on_action_cell_clicked)
         self.tbl_actions.cellDoubleClicked.connect(self._on_action_cell_double_clicked)
-        layout.addWidget(self.tbl_actions, 1)
+        layout.addWidget(self.tbl_actions, 0)
 
-        # 4. Actions Control Buttons (Responsive FlowLayout)
-        act_ctrl_widget = QWidget()
-        act_ctrl_flow = FlowLayout(act_ctrl_widget, margin=0, spacing=4)
-
-        btn_pick_coord_act = QPushButton("🎯 이미지로 좌표 지정...")
-        btn_pick_coord_act.setObjectName("btn_primary")
-        btn_pick_coord_act.setToolTip("액션 시퀀스 이미지로 좌표 지정 작업창을 열어 레퍼런스 이미지 상에서 좌표를 직접 지정 및 편집합니다.")
-        btn_pick_coord_act.clicked.connect(self._on_pick_coord_for_selected_action)
-        act_ctrl_flow.addWidget(btn_pick_coord_act)
-
-        btn_edit_act = QPushButton("✏️ 편집")
-        btn_edit_act.clicked.connect(self._on_edit_action)
-        act_ctrl_flow.addWidget(btn_edit_act)
+        # 4-1. [그룹 3] 편집 노드 그룹 (FlowLayout)
+        edit_node_widget = QWidget()
+        edit_node_flow = FlowLayout(edit_node_widget, margin=0, spacing=4)
 
         btn_dup_act = QPushButton("📋 복제")
         btn_dup_act.setToolTip("선택한 액션을 복제하여 바로 아래에 추가합니다.")
         btn_dup_act.clicked.connect(self._on_duplicate_action)
-        act_ctrl_flow.addWidget(btn_dup_act)
+        edit_node_flow.addWidget(btn_dup_act)
 
-        btn_del_act = QPushButton("🗑️ 삭제")
-        btn_del_act.clicked.connect(self._on_delete_action)
-        act_ctrl_flow.addWidget(btn_del_act)
+        btn_up_act = QPushButton("⬆️ 위로")
+        btn_up_act.clicked.connect(self._on_move_action_up)
+        edit_node_flow.addWidget(btn_up_act)
+
+        btn_down_act = QPushButton("⬇️ 아래로")
+        btn_down_act.clicked.connect(self._on_move_action_down)
+        edit_node_flow.addWidget(btn_down_act)
 
         self.btn_clear_act = QPushButton("🧹 전체 클리어")
         self.btn_clear_act.setToolTip("현재 액션 시퀀스의 모든 액션을 일괄 삭제(클리어)합니다.")
         self.btn_clear_act.clicked.connect(self._on_clear_actions)
-        act_ctrl_flow.addWidget(self.btn_clear_act)
+        edit_node_flow.addWidget(self.btn_clear_act)
 
-        btn_up_act = QPushButton("⬆️ 위로")
-        btn_up_act.clicked.connect(self._on_move_action_up)
-        act_ctrl_flow.addWidget(btn_up_act)
+        layout.addWidget(edit_node_widget)
 
-        btn_down_act = QPushButton("⬇️ 아래로")
-        btn_down_act.clicked.connect(self._on_move_action_down)
-        act_ctrl_flow.addWidget(btn_down_act)
+        # 4-2. [그룹 4] 시퀀스 실행 테스트 그룹 (FlowLayout)
+        test_node_widget = QWidget()
+        test_node_flow = FlowLayout(test_node_widget, margin=0, spacing=4)
 
         self.btn_test_act = QPushButton("⚡ 선택 액션 즉시 실행")
         self.btn_test_act.setStyleSheet("color: #2563eb; font-weight: bold;")
         self.btn_test_act.setToolTip("목록에서 선택한 단일 액션을 현재 타겟 창에 즉시 테스트 실행합니다.")
         self.btn_test_act.clicked.connect(self._on_test_action_now)
-        act_ctrl_flow.addWidget(self.btn_test_act)
+        test_node_flow.addWidget(self.btn_test_act)
 
         self.btn_test_all_act = QPushButton("▶ 전체 시퀀스 실행 테스트")
         self.btn_test_all_act.setStyleSheet("color: #16a34a; font-weight: bold;")
         self.btn_test_all_act.setToolTip("이 시나리오에 등록된 모든 액션을 등록된 순서대로 순차 테스트 실행합니다.")
         self.btn_test_all_act.clicked.connect(self._on_test_all_actions_now)
-        act_ctrl_flow.addWidget(self.btn_test_all_act)
+        test_node_flow.addWidget(self.btn_test_all_act)
 
-        layout.addWidget(act_ctrl_widget)
-
-        # 5. Row: Action Custom Log Option (Responsive wrap)
-        log_widget = QWidget()
-        log_flow = FlowLayout(log_widget, margin=0, spacing=6)
-
-        lbl_action_log = QLabel("💬 액션 실행 시 로그 출력:")
-        lbl_action_log.setToolTip("이 시나리오의 액션들이 실행될 때 로그 창에 출력할 문장입니다. (비워두면 오프, 입력하면 온)")
-        lbl_action_log.setStyleSheet("font-size: 8.5pt;")
-        log_flow.addWidget(lbl_action_log)
-
-        self.txt_action_log = QLineEdit()
-        self.txt_action_log.setPlaceholderText("원하는 로그 문장을 입력하세요 (비워두면 출력 안 함)")
-        self.txt_action_log.setEnabled(True)
-        self.txt_action_log.setMinimumWidth(150)
-        self.txt_action_log.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.txt_action_log.textChanged.connect(self._on_action_log_text_changed)
-        log_flow.addWidget(self.txt_action_log)
-
-        layout.addWidget(log_widget)
+        layout.addWidget(test_node_widget)
 
         return grp
 
@@ -1116,12 +1089,13 @@ class InspectorWidget(QWidget):
             self._populate_sequence_combo()
             self._refresh_actions_table()
 
-            # 5. Action Custom Log
-            custom_log = getattr(scenario, "custom_log", "")
-            self.txt_action_log.blockSignals(True)
-            self.txt_action_log.setText(custom_log)
-            self.txt_action_log.setEnabled(True)
-            self.txt_action_log.blockSignals(False)
+            # 5. Action Custom Log (UI 위젯이 존재하는 경우에만 동기화)
+            if hasattr(self, "txt_action_log") and self.txt_action_log:
+                custom_log = getattr(scenario, "custom_log", "")
+                self.txt_action_log.blockSignals(True)
+                self.txt_action_log.setText(custom_log)
+                self.txt_action_log.setEnabled(True)
+                self.txt_action_log.blockSignals(False)
 
             # 6. Update 50px Reference Thumbnails (Condition Card & Action Card)
             self._update_reference_thumbnails()
@@ -1634,7 +1608,8 @@ class InspectorWidget(QWidget):
         if seq_id and self.project:
             seq = self.project.find_action_sequence(seq_id)
             if seq:
-                self.lbl_seq_status.setText(f"🔗 공용 액션 시퀀스 [A{seq.sequence_number}] '{seq.name}' 연결됨 (수정 시 공유 시나리오에 공통 적용)")
+                ref_count = sum(1 for s in getattr(self.project, "scenarios", []) if getattr(s, "sequence_id", None) == seq_id)
+                self.lbl_seq_status.setText(f"🔗 이 시퀀스가 시나리오에 {ref_count}번 연결중 ([A{seq.sequence_number}] '{seq.name}')")
                 self.lbl_seq_status.setStyleSheet("color: #16a34a; font-size: 8pt; font-weight: bold; padding: 1px 2px;")
                 self.btn_unlink_seq.setEnabled(True)
                 return
@@ -1785,20 +1760,14 @@ class InspectorWidget(QWidget):
     def _refresh_actions_table(self):
         if not self.current_scenario:
             self.tbl_actions.setRowCount(0)
+            self.tbl_actions.update_dynamic_height()
             return
 
         actions = self._get_active_actions_list()
         self.tbl_actions.setRowCount(len(actions))
 
         for row, act in enumerate(actions):
-            # 0. Action Numbering (a1, a2, a3...)
-            it_no = QTableWidgetItem(f"a{row + 1}")
-            it_no.setTextAlignment(Qt.AlignCenter)
-            it_no.setToolTip(f"액션 고유 번호 a{row + 1}")
-            it_no.setFlags(it_no.flags() & ~Qt.ItemIsEditable)
-            self.tbl_actions.setItem(row, 0, it_no)
-
-            # 1. Action Type (상세 설정 내용을 통합하여 간략 표기)
+            # 0. Action Type (상세 설정 내용을 통합하여 간략 표기)
             if act.action_type == "mouse_click":
                 btn_name = {"left": "좌", "right": "우", "middle": "휠"}.get(act.mouse_button, act.mouse_button)
                 if act.click_type == "double":
@@ -1825,35 +1794,56 @@ class InspectorWidget(QWidget):
             it_type = QTableWidgetItem(type_str)
             it_type.setTextAlignment(Qt.AlignCenter)
             it_type.setFlags(it_type.flags() & ~Qt.ItemIsEditable)
-            self.tbl_actions.setItem(row, 1, it_type)
+            self.tbl_actions.setItem(row, 0, it_type)
 
-            # 2. Target / Param
+            # 1. Target / Param / Delay (좌표 / 키 / 텍스트 / 대기)
             if act.action_type == "mouse_click":
                 target_str = f"({act.x}, {act.y})"
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
             elif act.action_type == "mouse_drag":
                 target_str = f"({act.x}, {act.y}) ➔ ({act.end_x}, {act.end_y})"
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
             elif act.action_type == "key_press":
                 if act.modifiers:
                     target_str = f"[{'+'.join(act.modifiers)}+{act.key}]"
                 else:
                     target_str = f"[{act.key}]"
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
             elif act.action_type == "text_type":
                 target_str = f'"{act.text}"'
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
             elif act.action_type == "delay":
-                target_str = ""  # 대기 노드는 대기 열에 표기되므로 좌표/키/텍스트 열은 공백 처리
+                target_str = f"{act.delay_seconds:.1f}초"
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsEditable)
+                it_target.setToolTip("클릭하여 대기 시간 직접 입력 (초)")
             elif act.action_type == "sound_beep":
                 target_str = f"{act.beep_freq}Hz ({act.beep_duration_ms}ms)"
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
             elif act.action_type == "log_message":
-                target_str = ""  # 로그 노드는 로그 열에 표기되므로 좌표/키/텍스트 열은 공백 처리
+                target_str = ""
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
             else:
                 target_str = "-"
+                it_target = QTableWidgetItem(target_str)
+                it_target.setTextAlignment(Qt.AlignCenter)
+                it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
+            self.tbl_actions.setItem(row, 1, it_target)
 
-            it_target = QTableWidgetItem(target_str)
-            it_target.setTextAlignment(Qt.AlignCenter)
-            it_target.setFlags(it_target.flags() & ~Qt.ItemIsEditable)
-            self.tbl_actions.setItem(row, 2, it_target)
-
-            # 3. Anti-ban Coord Offset Option (평상시 깔끔한 텍스트, 클릭 시 콤보박스 편집)
+            # 2. Anti-ban Coord Offset Option
             if act.action_type in ("mouse_click", "mouse_drag"):
                 ab_mode = getattr(act, "coord_anti_ban", "weak")
                 offset_map = {"weak": "약", "strong": "강", "none": "해제"}
@@ -1866,17 +1856,9 @@ class InspectorWidget(QWidget):
                 it_offset = QTableWidgetItem("-")
                 it_offset.setTextAlignment(Qt.AlignCenter)
                 it_offset.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled)
-            self.tbl_actions.setItem(row, 3, it_offset)
+            self.tbl_actions.setItem(row, 2, it_offset)
 
-            # 4. Delay (평상시 깔끔한 텍스트, 클릭 시 상하 화살표 없는 직접 입력 스핀박스 편집)
-            delay_str = f"{act.delay_seconds:.1f}s" if act.delay_seconds > 0 else "-"
-            it_delay = QTableWidgetItem(delay_str)
-            it_delay.setTextAlignment(Qt.AlignCenter)
-            it_delay.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsEditable)
-            it_delay.setToolTip("클릭하여 대기 시간 직접 입력 (초)")
-            self.tbl_actions.setItem(row, 4, it_delay)
-
-            # 5. Log Column (평상시 깔끔한 텍스트, 클릭 시 텍스트필드 직접 입력 편집)
+            # 3. Log Column
             cur_log = getattr(act, "custom_log", "")
             if not cur_log and act.action_type == "log_message":
                 cur_log = getattr(act, "log_text", "")
@@ -1888,10 +1870,22 @@ class InspectorWidget(QWidget):
                 it_log.setTextAlignment(Qt.AlignCenter)
                 it_log.setToolTip("클릭하여 로그 문구 입력 (비워두면 꺼짐)")
             it_log.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsEditable)
-            self.tbl_actions.setItem(row, 5, it_log)
+            self.tbl_actions.setItem(row, 3, it_log)
 
-        # 내용과 줄바꿈에 맞춰 행 높이 자동 조절
+            # 4. Delete Button (✕)
+            btn_del = QPushButton("✕")
+            btn_del.setToolTip("이 액션 노드 삭제")
+            btn_del.setFixedSize(24, 22)
+            btn_del.setStyleSheet(
+                "color: #ef4444; font-weight: bold; border: 1px solid #fca5a5; "
+                "border-radius: 3px; background-color: #fef2f2; padding: 0;"
+            )
+            btn_del.clicked.connect(lambda _, a=act: self._on_delete_single_action(a))
+            self.tbl_actions.setCellWidget(row, 4, btn_del)
+
+        # 내용과 줄바꿈에 맞춰 행 높이 자동 조절 및 동적 높이 갱신
         self.tbl_actions.resizeRowsToContents()
+        self.tbl_actions.update_dynamic_height()
 
     def _get_action_at(self, row: int) -> Optional[Action]:
         """Safely returns the Action instance at row index in current scenario or active sequence."""
@@ -1902,18 +1896,18 @@ class InspectorWidget(QWidget):
 
     def _on_action_cell_clicked(self, row: int, col: int):
         """Single click on editable column opens inline editor immediately."""
-        if col in (3, 4, 5):
+        if col in (1, 2, 3):
             item = self.tbl_actions.item(row, col)
             if item and (item.flags() & Qt.ItemIsEditable):
                 self.tbl_actions.editItem(item)
 
     def _on_action_cell_double_clicked(self, row: int, col: int):
-        """Double clicking type/coord columns opens SingleActionDialog."""
-        if col == 2:
-            act = self._get_action_at(row)
+        """Double clicking opens SingleActionDialog or handles inline editing."""
+        act = self._get_action_at(row)
+        if col == 1:
             if act and act.action_type in ("delay", "log_message"):
-                return  # 대기/로그 노드는 좌표/키/텍스트 열 입력 불가
-        if col in (0, 1, 2):
+                return  # 대기 노드는 인라인 스핀박스로 편집, 로그 노드는 Col 3에서 인라인 편집
+        if col in (0, 1):
             self._on_edit_action()
 
     def _on_inline_offset_changed(self, act: Action, new_mode: str):
@@ -1977,13 +1971,15 @@ class InspectorWidget(QWidget):
         self._mark_dirty()
 
     def _on_field_changed(self):
-        if self._is_loading or not self.current_scenario:
+        if self._is_loading or getattr(self, '_is_undoing_redoing', False) or not self.current_scenario:
             return
 
         self._record_undo_state()
 
-        self.current_scenario.name = self.txt_name.text()
-        self.current_scenario.enabled = self.chk_enabled.isChecked()
+        if hasattr(self, "txt_name") and self.txt_name:
+            self.current_scenario.name = self.txt_name.text()
+        if hasattr(self, "chk_enabled") and self.chk_enabled:
+            self.current_scenario.enabled = self.chk_enabled.isChecked()
 
         self.current_scenario.on_match = self.combo_on_match.currentData()
         self.current_scenario.jump_target_on_match = self.combo_jump_match.currentData() if self.current_scenario.on_match == "jump" else ""
@@ -2330,23 +2326,29 @@ class InspectorWidget(QWidget):
             passed_count = sum(1 for d in details if d.get("passed", False))
             total_count = len(cond.points)
             is_or = str(getattr(cond, "logic_operator", "AND")).strip().upper() in ("OR", "ANY") or "하나라도" in str(getattr(cond, "logic_operator", "AND"))
-            rule_str = "하나라도 일치 (OR)" if is_or else "모든 포인트 일치 (AND)"
+            has_not_match = any(getattr(p, "match_mode", "match") == "not_match" for p in cond.points)
+            point_term = "조건 충족" if has_not_match else "일치"
+            rule_str = f"하나라도 {point_term} (OR)" if is_or else (f"모든 조건 {point_term} (AND)" if has_not_match else "모든 포인트 일치 (AND)")
 
             if matched:
-                match_desc = f"{passed_count}/{total_count}개 일치 ({rule_str})" if total_count > 0 else "무조건 일치"
-                self.lbl_cond_test_result.setText(f"✅ [일치] {match_desc}: 조건 부합!")
+                match_desc = f"{passed_count}/{total_count}개 {point_term} ({rule_str})" if total_count > 0 else "무조건 부합"
+                status_header = "✅ [참 / 조건 충족]" if has_not_match else "✅ [참 / 조건 일치]"
+                self.lbl_cond_test_result.setText(f"{status_header} {match_desc}: 조건 부합!")
                 self.lbl_cond_test_result.setStyleSheet("color: #16a34a; font-weight: bold;")
                 fail_count = total_count - passed_count
                 mismatch_info = ConditionEvaluator.format_mismatch_log(details) if fail_count > 0 else ""
                 mismatch_str = f" [MISMATCH:{fail_count}]{mismatch_info}[/MISMATCH]" if mismatch_info else ""
-                self.sig_log.emit("SUCCESS", f"[{self.current_scenario.name}] 실시간 판정 테스트: 조건 일치! ({match_desc}){mismatch_str}")
+                self.sig_log.emit("SUCCESS", f"[{self.current_scenario.name}] 실시간 판정 테스트: {status_header} ({match_desc}){mismatch_str}")
             else:
                 fail_count = total_count - passed_count
-                match_desc = f"{passed_count}/{total_count}개 일치 ({rule_str})"
-                self.lbl_cond_test_result.setText(f"❌ [불일치] {match_desc} - {fail_count}개 포인트 불일치")
+                match_desc = f"{passed_count}/{total_count}개 {point_term} ({rule_str})"
+                status_header = "❌ [거짓 / 조건 미충족]" if has_not_match else "❌ [거짓 / 불일치]"
+                fail_term = "조건 미충족" if has_not_match else "포인트 불일치"
+                self.lbl_cond_test_result.setText(f"{status_header} {match_desc} - {fail_count}개 {fail_term}")
+                self.lbl_cond_test_result.setStyleSheet("color: #dc2626; font-weight: bold;")
                 mismatch_info = ConditionEvaluator.format_mismatch_log(details)
                 mismatch_str = f" [MISMATCH:{fail_count}]{mismatch_info}[/MISMATCH]" if mismatch_info else ""
-                self.sig_log.emit("WARN", f"[{self.current_scenario.name}] 실시간 판정 테스트: 불일치 ({match_desc}){mismatch_str}")
+                self.sig_log.emit("WARN", f"[{self.current_scenario.name}] 실시간 판정 테스트: {status_header} ({match_desc}){mismatch_str}")
         except Exception as e:
             self.lbl_cond_test_result.setVisible(True)
             self.lbl_cond_test_result.setText(f"⚠️ 판정 오류: {e}")
@@ -2393,23 +2395,27 @@ class InspectorWidget(QWidget):
         act = Action(action_type=action_type)
         if action_type == "mouse_click":
             act.x, act.y = 100, 100
-            act.delay_seconds = 0.5
+            act.delay_seconds = 0.0
         elif action_type == "mouse_drag":
             act.x, act.y = 100, 100
             act.end_x, act.end_y = 300, 300
             act.drag_duration_ms = 500
-            act.delay_seconds = 0.5
+            act.delay_seconds = 0.0
         elif action_type == "key_press":
             act.key = "Enter"
-            act.delay_seconds = 0.5
+            act.delay_seconds = 0.0
         elif action_type == "text_type":
             act.text = "Hello"
-            act.delay_seconds = 0.5
+            act.delay_seconds = 0.0
         elif action_type == "delay":
-            act.delay_seconds = 2.0
+            act.delay_seconds = 1.0
         elif action_type == "log_message":
             act.log_text = "액션 실행 완료"
-            act.delay_seconds = 0.2
+            act.delay_seconds = 0.0
+        elif action_type == "sound_beep":
+            act.beep_freq = 1000
+            act.beep_duration_ms = 200
+            act.delay_seconds = 0.0
 
         self._record_undo_state()
         acts = self._get_active_actions_list()
@@ -2522,6 +2528,19 @@ class InspectorWidget(QWidget):
             self._mark_dirty()
             self._on_field_changed()
             self.sig_log.emit("INFO", "🎯 액션 시퀀스 좌표 및 목록이 업데이트되었습니다.")
+
+    def _on_delete_single_action(self, act: Action):
+        if not self.current_scenario:
+            return
+        acts = self._get_active_actions_list()
+        if act in acts:
+            self._record_undo_state()
+            idx = acts.index(act)
+            acts.remove(act)
+            self._refresh_actions_table()
+            self._mark_dirty()
+            self._on_field_changed()
+            self.sig_log.emit("INFO", f"🗑️ 액션 노드 a{idx + 1} 삭제됨")
 
     def _on_delete_action(self):
         if not self.current_scenario:

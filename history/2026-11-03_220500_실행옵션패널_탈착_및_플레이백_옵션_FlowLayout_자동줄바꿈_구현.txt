@@ -1,0 +1,46 @@
+[작업 일시] 2026-11-03 22:05:00
+[요청 사항]
+1. "실행 옵션 패널도 탈착 가능하게."
+2. "실행옵션 패널, 플레이백 패널 모두 패널 크기에 따라 버튼을 자동 줄바꿈"
+
+[작업 내용]
+1. 실행 옵션 패널(`self.options_toolbar`) 탈착(Floatable/Movable) 및 도킹 지원:
+   - `self.options_toolbar.setMovable(True)` 및 `self.options_toolbar.setFloatable(True)` 적용.
+   - 드래그 핸들을 마우스로 끌어 메인 창 외부로 드래그하면 즉시 독립 플로팅 창으로 탈착(분리) 및 더블 클릭 탈착/도킹 지원.
+   - `options_position` 설정 영속화 (`top`, `bottom`, `float`) 지원 (`config_lifecycle.py` 연동).
+
+2. 원클릭 탈착/도킹 버튼 (`self.btn_float_options`) 추가:
+   - 옵션 바 끝에 `🪟 탈착` 원클릭 버튼 배치 (`objectName="btn_playback_float"` 스타일 재활용).
+   - 도킹 상태일 때: 클릭 시 `🪟 탈착` -> 독립 플로팅 창으로 즉시 분리 (`set_options_position("float")`).
+   - 플로팅 상태일 때: 버튼 텍스트가 `📌 창에 도킹`으로 자동 변경되며 클릭 시 메인 창 하단으로 즉시 복귀.
+
+3. 3가지 위치 모드 지원 (`top`, `bottom`, `float`):
+   - `set_options_position(self, position="bottom", save=True)`:
+     * `"top"`: 메인 창 상단 툴바 영역에 도킹 (`Qt.TopToolBarArea`)
+     * `"bottom"`: 메인 창 하단 툴바 영역에 도킹 (`Qt.BottomToolBarArea`)
+     * `"float"`: 메인 창에서 완전히 분리된 독립 플로팅 창으로 탈착 (`Qt.Tool` 윈도우)
+   - `_toggle_options_float()`: 탈착 <-> 도킹 토글 메서드 구현.
+   - `_on_options_top_level_changed(is_floating)`: 마우스 드래그로 탈착/도킹 시 실시간 상태 및 버튼 UI 자동 동기화.
+
+4. 우클릭 컨텍스트 메뉴 및 상단 메뉴 연동:
+   - 옵션 바 우클릭 메뉴 (`_on_options_bar_context_menu`):
+     * `🪟 창으로 분리 (탈착)`
+     * `⬆️ 상단에 배치 (도킹)`
+     * `⬇️ 하단에 배치 (도킹)`
+     * `✖ 실행 옵션 패널 숨기기`
+   - 상단 메뉴 [📐 패널 표시] -> [⚙️ 실행 옵션 위치] 하위 메뉴 추가:
+     * `act_options_top`, `act_options_bottom`, `act_options_float` 상호 배타적 체크 라디오 동기화.
+
+5. 플레이백 패널 및 실행 옵션 패널 버튼 자동 줄바꿈 (FlowLayout) 구현:
+   - 기존의 단일 행 강제 `QHBoxLayout`을 제거하고 가로 폭에 따라 자식 위젯이 자동으로 다음 행으로 감싸지는 `FlowLayout(margin=4, spacing=6)` 적용.
+   - `playback_frame` 및 `options_frame`의 크기 정책을 `QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)`로 지정하여 높이 유동적 확장 보장.
+   - 스크롤 영역(`scroll_playback`, `scroll_options`)에 가로 스크롤바 비활성화(`ScrollBarAlwaysOff`) 및 세로 스크롤바 필요시 표시(`ScrollBarAsNeeded`) 적용.
+   - 좁은 화면, 창 크기 축소 시, 또는 탈착 플로팅 창을 작게 줄였을 때 버튼들이 잘리거나 밀려나지 않고 여러 줄로 부드럽게 자동 배치됨.
+
+[테스트 및 검증]
+- `tests/test_user_ui_and_mumu_focus_fix.py`:
+  * `test_06_flow_layout_and_detachable_options` 추가 (6/6 통과)
+  * FlowLayout 클래스 적용 확인 및 폭 축소(1400px -> 350px) 시 높이 자동 증가(줄바꿈) 확인 (`heightForWidth(350) > heightForWidth(1400)`)
+  * `options_toolbar` movable/floatable 및 탈착/도킹 토글 기능 확인
+- `tests/test_builtin_playback_position.py`: 8/8 통과
+- 전체 회귀 테스트 60건 이상 100% 통과 확인 (test_burn_in_mode2_and_playbar, test_bottom_playback_buttons_ui, test_virtual_canvas_and_recent_file, test_dock_split_retry_log_and_global_stop, test_new_enhancements, test_latest_5_user_enhancements, test_background_mode, test_presets_and_layouts)

@@ -1,0 +1,50 @@
+================================================================================
+작업 일시: 2026-11-03 01:36:00
+작업 주제: 실시간 실행 로그 패널(DockLog) 가로 축소 최소 너비 제한 해제 및 2줄 헤더 레이아웃 개선
+작업 디렉터리: G:\Git\FGOA
+================================================================================
+
+1. 작업 배경 및 사용자 요구사항
+--------------------------------------------------------------------------------
+- 사용자 요구사항: "로그패널의 가로가 줄어들지 않는 문제 해결"
+- 원인 분석:
+  1) `ui/main_window.py`의 로그 패널(`right_log_pane`, `self.dock_log`) 상단 헤더(`log_header`)에
+     라벨("📋 실시간 실행 로그 (Logs)"), 체크박스("강력 로그추적", "자동 스크롤"),
+     버튼("🗑️ 추적 폴더 일괄 삭제", "비우기") 등 5개 위젯이 단일 행 가로 레이아웃(`QHBoxLayout`)으로
+     모두 배치되어 있었음.
+  2) Qt Layout 구조상 단일 행에 나열된 모든 위젯의 `minimumSizeHint()` 합계가 최소 621px에 달함.
+  3) 이로 인해 `right_log_pane`의 `minimumSizeHint().width()`가 621px로 고정되어,
+     레이아웃 프리셋(사이드바이사이드 260px, 기본 3열 280px) 적용이나 마우스 드래그를 통한
+     독 패널 너비 축소 시 621px 이하로 줄어들지 않고 강제 확장되는 문제가 발생함.
+
+2. 주요 구현 및 수정 상세 내역
+--------------------------------------------------------------------------------
+1) `ResponsiveLogPane` 클래스 도입:
+   - `ui/main_window.py`:
+     * `QFrame`을 상속받는 `ResponsiveLogPane`을 정의하고 `minimumSizeHint(self) -> QSize(160, 60)` 구현.
+     * 부모 `QDockWidget`이 최소 160px까지 유연하게 축소될 수 있도록 보장.
+     * `self.dock_log.setMinimumWidth(160)` 설정.
+
+2) 로그 헤더 2줄 기능별 분류 레이아웃 분리 및 라벨 축소 정책 적용:
+   - Row 1 (콘솔 기본 제어):
+     * `lbl_log_title`: `QLabel("📋 실시간 실행 로그")`에 `QSizePolicy.Ignored` 및 `setMinimumWidth(0)`를 부여하여 좁은 너비에서도 레이아웃 최소폭을 밀어내지 않도록 개선.
+     * `chk_autoscroll`: `[v] 자동 스크롤` (툴팁 적용)
+     * `btn_clear_log`: `비우기` (높이 22px 고정, 툴팁 적용)
+   - Row 2 (강력 로그추적 및 스크린샷 정리 제어):
+     * `chk_robust_trace`: `[ ] 강력 로그추적`
+     * `btn_delete_trace`: `🗑️ 추적 폴더 삭제` (높이 22px 고정, 툴팁 적용)
+   - 2줄 분리를 통해 헤더의 최소 너비가 기존 621px -> 160px대로 대폭 슬림화되어 독 패널이 자유롭게 축소 가능해짐.
+
+3) 검증 및 단위 테스트:
+   - `tests/test_dock_split_retry_log_and_global_stop.py`:
+     * `test_dock_log_minimum_width_and_resizability` 테스트 케이스 추가.
+     * `win.dock_log.minimumSizeHint().width() <= 200` 검증.
+     * 4열(Side-by-Side) 레이아웃 적용 시 로그 독 너비가 정상적으로 400px 미만(260~280px대)으로 축소 안착됨을 자동화 검증.
+   - 관련 기존 테스트 전원 통과 확인:
+     * `test_dock_split_retry_log_and_global_stop`: 6/6 통과
+     * `test_robust_trace_logger`: 10/10 통과
+     * `test_log_alignment`: 3/3 통과
+     * `test_log_manager`: 5/5 통과
+     * `test_config_persistence_all_controls`: 2/2 통과
+
+================================================================================

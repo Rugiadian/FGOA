@@ -1,0 +1,33 @@
+================================================================================
+FGOA 작업 내역 기록
+================================================================================
+
+[일시 / Timestamp]
+- 시작 일시: 2026-11-09 07:13:28
+- 완료 일시: 2026-11-09 07:23:15
+
+[요청 내용 / User Request]
+전체시작 , 정지 할 때 마다 타겟창이 오른쪽으로 몇픽셀씩 움직이는 문제 해결
+
+[결과 요약 / Summary of Results]
+1. 문제 원인 분석:
+   - 전체시작 및 정지 시 호출되는 `InputController.ensure_no_activate_style`와 `InputController.remove_no_activate_style`에서 창의 `GWL_EXSTYLE` (`WS_EX_NOACTIVATE`)을 적용/해제할 때 `SetWindowPos`에 `SWP_FRAMECHANGED` (0x0020) 플래그를 넘겨주고 있었음.
+   - `WS_EX_NOACTIVATE`는 프레임(비클라이언트 영역) 스타일이 아님에도 불구하고 `SWP_FRAMECHANGED` 플래그로 인해 시스템이 `WM_NCCALCSIZE` 메시지를 윈도우 프로시저로 전달함.
+   - MuMu Player, LDPlayer 등 에뮬레이터 창은 자체적인 프레임리스/커스텀 비클라이언트 레이아웃을 처리하므로, 외부에서 `SWP_FRAMECHANGED`가 올 때마다 Windows 10/11의 보더 마진(대략 7~8픽셀)을 누적 재계산하여 창의 위치가 오른쪽으로 오프셋(밀림 현상)되는 현상이 발생함. (시작할 때 1번, 정지할 때 1번 총 2번 밀림)
+
+2. 해결 및 개선 사항:
+   - `core/input_controller.py`:
+     - `_apply_window_style_safely` 메서드를 분리 구현.
+     - `SWP_FLAGS`에서 `win32con.SWP_FRAMECHANGED`를 완전히 제거하여 불필요한 `WM_NCCALCSIZE` 프레임 재계산을 방지함.
+     - 스타일 변경 전 창의 위치(`orig_rect = win32gui.GetWindowRect(h)`)를 미리 기억하고, 변경 후 창의 위치가 1픽셀이라도 달라진 경우 즉시 원래의 절대 화면 좌표와 크기로 복원하는 안전장치(Defensive Restoration)를 적용.
+     - `ctypes` 직접 호출 대신 검증된 `win32gui.SetWindowPos`를 우선 적용하고 예외 시 fallback 처리.
+   - `tests/test_window_position_shift_fix.py`:
+     - `SWP_FRAMECHANGED` 플래그 미전달 검증.
+     - 강제 좌표 시프트 시뮬레이션 시 원래 좌표로의 즉각 복원 검증.
+     - 실제 라이브 윈도우 대상 5회 이상 연속 스타일 토글 시 좌표 불변성 검증 단위 테스트 작성 및 통과 확인 (3/3 pass).
+
+[영향 파일 목록 / Affected Files]
+- core/input_controller.py (수정: _apply_window_style_safely 분리, SWP_FRAMECHANGED 제거 및 방어적 위치 복원 로직 구현)
+- tests/test_window_position_shift_fix.py (신규 생성: 타겟 창 위치 밀림 방지 및 복원 검증 단위 테스트)
+- history/2026-11-09_072300_전체시작_정지시_타겟창_오른쪽_밀림_방지_개선.txt (신규 생성: 작업 내역 로그)
+================================================================================

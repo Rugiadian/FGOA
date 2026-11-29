@@ -1,0 +1,32 @@
+[일시 / Timestamp]
+- 요청 시각: 2026-11-04 00:01:34
+- 완료 시각: 2026-11-04 00:19:30
+
+[요청 내용 / User Request]
+실행옵션 패널, 시나리오 재생 패널에서 상단/하단배치, 탈착 버튼 제거.
+
+[결과 요약 / Summary of Results]
+1. 시나리오 재생 패널(Playback Panel) 내 상단/하단배치 버튼 제거
+   - `playback_frame` 내 `btn_toggle_playback_pos` 버튼 및 인접 세로 구분선(`sep_p0`)을 레이아웃에서 제거.
+   - 코드 호환성을 위해 `self.btn_toggle_playback_pos = None`, `self.btn_float_playback = None` 유지.
+   - 타이틀 레이블(`lbl_playback_title`) 바로 뒤에 실행 버튼(`btn_run`)이 오도록 깔끔하게 재정렬.
+
+2. 도크 위젯 헤더 타이틀바 '탈착' 버튼 제거
+   - `self.dock_playback` 및 `self.dock_options`의 `setFeatures()`에서 `QDockWidget.DockWidgetFloatable` 제거 (`DockWidgetMovable | DockWidgetClosable`만 유지).
+   - 이를 통해 시나리오 재생 패널 및 실행 옵션 패널 상단 제목 표시줄에서 '탈착(Float)' 버튼 제거 완료.
+   - `set_layout_locked()` 잠금 해제 시에도 두 패널에는 `DockWidgetFloatable`이 재활성화되지 않도록 전용 features(`features_no_float`) 적용.
+
+3. 단위 테스트 스위트 검증 및 동기화
+   - `tests/test_builtin_playback_position.py`: `btn_toggle_playback_pos` 제거 및 floatable 제거 반영
+   - `tests/test_dock_playback_and_options.py`: `dock_playback`, `dock_options`의 floatable 제거 반영
+   - `tests/test_user_ui_and_mumu_focus_fix.py`: `isFloatable()` False 및 버튼 제거 검증 동기화
+   - `tests/test_layout_lock.py`: 레이아웃 잠금/해제 시 두 도크의 floatable 제외 검증 동기화
+   - 4개 테스트 스위트 전체(24개 테스트) 통과 확인.
+
+[영향 파일 목록 / Affected Files]
+- ui/main_window.py
+- tests/test_builtin_playback_position.py
+- tests/test_dock_playback_and_options.py
+- tests/test_user_ui_and_mumu_focus_fix.py
+- tests/test_layout_lock.py
+- history/2026-11-04_001930_실행옵션_시나리오재생_패널_상하단배치_탈착버튼_제거.txt

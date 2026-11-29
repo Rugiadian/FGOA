@@ -1,0 +1,27 @@
+[일시 / Timestamp]
+- 요청 시각: 2026-11-04 00:19:56
+- 완료 시각: 2026-11-04 00:23:45
+
+[요청 내용 / User Request]
+조작 시각화 기능 작동 검토.
+
+[결과 요약 / Summary of Results]
+1. 조작 시각화(Action Visualization) 아키텍처 및 구현 분석
+   - UI 제어: `ui/main_window.py` 실행 옵션 패널 내 `chk_action_overlay` ("🎯 조작 시각화") 체크박스로 ON/OFF 제어 및 설정 영속화(`action_overlay_enabled`).
+   - 오버레이 창: `ui/action_overlay.py`의 `ActionOverlayWindow`가 대상 창의 클라이언트 영역 좌표(`screen_x`, `screen_y`, `client_width`, `client_height`)에 정확히 오버랩됨.
+   - 클릭 투과 보장: `WS_EX_TRANSPARENT`, `WS_EX_LAYERED`, `WS_EX_NOACTIVATE` 및 `WM_NCHITTEST`의 `HTTRANSPARENT (-1)` 이중 적용으로 오토의 마우스 클릭/드래그가 100% 대상 창으로 관통되며 포커스 탈취 없음.
+
+2. 시그널 파이프라인 및 시각 표현 검토
+   - `core/runner.py`: 시나리오 액션 시작 시 `sig_action_sequence_started`, 각 액션 실행 시 `sig_action_executing`, 종료 시 `sig_action_sequence_finished` 시그널 방출.
+   - `ui/main_window_parts/playback_controller.py`: 시그널을 수신하여 `action_overlay`에 전달.
+   - 마우스 클릭: 48px/38px 점선 바운딩 박스(Cyan/SkyBlue) + 14px 동심원 링 + 중심 십자선 + `#{idx}/{tot} ▶ 클릭 (x, y)` 플로팅 배지.
+   - 마우스 드래그: 에메랄드 그린 시작 박스 + 앰버 오렌지 종료 박스 + 점선 이동선 + 화살표 + 좌표/소요시간 배지.
+   - 플로우 연결선: 시퀀스 내 순차적인 액션 좌표들을 잇는 점선 패스로 전체 동선 표시.
+
+3. 모드별 연동 및 안전성 점검
+   - 백그라운드 제어 모드(`chk_background_mode` ON) 시: 사용자 작업 간섭 방지를 위해 오버레이 팝업이 안전하게 차단(억제)됨.
+   - 잔상 방지: 액션 시퀀스 완료 시 `QTimer` 500ms 지연 후 자동 은닉 및 정지/일시정지 시 즉시 클리어.
+   - 단위 테스트 검증: `test_step_overlay_and_retry_fail.py`, `test_user_enhancements_20260927.py`, `test_background_mode.py` 등 관련 테스트 전원 정상 통과 확인.
+
+[영향 파일 목록 / Affected Files]
+- history/2026-11-04_002345_조작_시각화_기능_작동_검토.txt

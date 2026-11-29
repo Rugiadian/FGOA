@@ -1,0 +1,32 @@
+[작업 일시] 2026-10-30 03:25:53
+[작업 내용] 시나리오 흐름 창 인식/액션 축약 열 전환, 인식조건 패널 노드 정보 제거, 시나리오 더블클릭 이름 수정, 우클릭 색상 설정
+
+1. 요청 사항 및 해결 내역:
+   1) 시나리오 흐름 창 열 개선:
+      - '액션 시퀀스 모듈' 및 '분기' 열 제거
+      - '인식' 열 추가: 인식조건 노드 아이디(ex: C1, C34)만 표기, 미연결/인스턴트 시 '-' 표기 및 중앙 정렬
+      - '액션' 열 추가: 액션 노드 아이디(ex: A1, A34)만 표기, 미연결/인스턴트 시 '-' 표기 및 중앙 정렬
+      - 테이블 총 열 개수 6개("스냅샷", "고유 ID", "활성", "시나리오 이름", "인식", "액션")로 재구성 및 반응형 폭 비율 최적화
+   2) 인식조건 패널에서 시나리오 노드 정보 컨트롤 제거:
+      - 고유아이디(spin_scen_num), 시나리오 활성화 버튼(chk_enabled), id(lbl_id), 이름(txt_name), 노드 유형(combo_node_type), 색상설정(btn_block_color), 노드 스냅샷(lbl_node_snapshot)이 포함된 header_card를 인식조건 패널(upper_layout) 레이아웃에서 제외
+      - 인식조건 패널은 순수 인식 조건(모듈 연결, 포인트 테이블) 및 분기 규칙 편집에만 집중하도록 깔끔하게 정돈
+   3) 시나리오 목록에서 시나리오 이름 더블클릭 시 이름 수정 지원:
+      - _on_scenario_cell_double_clicked에 col == 3 (COL_NAME) 분기 추가
+      - _rename_scenario(scen) 구현: QInputDialog로 이름을 직관적으로 수정하고 Undo 기록 및 테이블/인스펙터 타이틀 실시간 반영
+   4) 시나리오 노드 우클릭 메뉴에 색상 설정 추가:
+      - 우클릭 컨텍스트 메뉴에 "🎨 색상 설정" 서브메뉴(프리셋 팔레트 + 직접 색상 선택기) 및 "✏️ 시나리오 이름 변경..." 추가
+
+2. 변경 파일:
+   - ui/scenario_table_widget.py
+   - ui/main_window.py
+   - ui/main_window_parts/table_controller.py
+   - ui/inspector_widget.py
+   - tests/test_scenario_table_flow_and_uid.py
+   - tests/test_scenario_table_column_visibility.py
+
+3. 검증 결과:
+   - tests.test_scenario_table_flow_and_uid (10개 테스트 전체 통과)
+   - tests.test_scenario_table_column_visibility (6개 테스트 전체 통과)
+   - tests.test_inspector_action_table (9개 테스트 전체 통과)
+   - tests.test_background_mode (11개 테스트 전체 통과)
+   - tests.test_user_enhancements_20260925 / 20260929 (전체 통과)

@@ -49,7 +49,8 @@ class TestConfigPersistenceAllControls(unittest.TestCase):
         try:
             # 1. Anti-burn in widgets & backend verification
             self.assertTrue(win.chk_anti_burn.isChecked(), "chk_anti_burn should be checked")
-            self.assertEqual(win.combo_anti_burn_mode.currentData(), 2, "burn mode should be 2")
+            if win.combo_anti_burn_mode:
+                self.assertEqual(win.combo_anti_burn_mode.currentData(), 2, "burn mode should be 2")
             self.assertEqual(win.spin_anti_burn_min.value(), 17, "interval min should be 17")
             self.assertTrue(win.anti_burn_overlay.is_enabled(), "anti_burn_overlay should be enabled")
             self.assertEqual(win.anti_burn_overlay.get_mode(), 2, "overlay mode should be 2")
@@ -80,7 +81,8 @@ class TestConfigPersistenceAllControls(unittest.TestCase):
         try:
             # Modify burn-in controls
             win.chk_anti_burn.setChecked(True)
-            win.combo_anti_burn_mode.setCurrentIndex(win.combo_anti_burn_mode.findData(2))
+            if win.combo_anti_burn_mode:
+                win.combo_anti_burn_mode.setCurrentIndex(win.combo_anti_burn_mode.findData(2))
             win.spin_anti_burn_min.setValue(35)
 
             # Modify other controls

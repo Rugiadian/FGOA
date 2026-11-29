@@ -1,0 +1,42 @@
+[일시 / Timestamp]
+- 요청 시각: 2026-11-04 14:32:22
+- 완료 시각: 2026-11-04 15:58:30
+
+[요청 내용 / User Request]
+액션 시퀀스 리스트에서 좌클릭 후 대기가 기본값 0.2초로 들어가 있는데 실제로 대기 0.2초 함? 안하는걸로 보임. 
+대기 기능은 '대기' 노드에서만 사용 할 수 있게 개선. 
+대기 값 표기를 '좌표 / 키 / 텍스트' 열을 '좌표 / 키 / 텍스트 / 대기'로 변경 후 여기에 출력. 기존 대기 열은 제거. 
+표의 #열 제거. 없어도 될듯.
+
+[결과 요약 / Summary of Results]
+1. 실제 대기 동작 여부 검증 및 확인:
+   - `core/input_controller.py`의 `execute_action` 확인 결과, `act_type == "delay"`일 때만 `sleep_interruptible`을 호출하고 마우스 클릭 등 다른 액션에서는 `action.delay_seconds`가 코드상 무시되어 실제로 대기하지 않았음을 확인.
+2. 대기 기능 '대기' 노드 일원화:
+   - `core/models.py`: `Action.delay_seconds` 기본값을 0.0으로 변경하고, `action_type == "delay"`일 때만 `__post_init__`에서 0.5초 기본값 부여.
+   - `core/input_controller.py` 및 `core/runner.py`: 오직 `act.action_type == "delay"`일 때만 대기 시간을 적용하도록 정리 (`else 0.0`).
+   - `core/recorder.py` 및 `ui/coordinate_picker_dialog.py`: 마우스 클릭 및 로그 등록 시 불필요하게 지정되던 `delay_seconds=0.2` 제거.
+   - `ui/action_editor_dialog.py`: `SingleActionDialog`에서 대기 시간 설정 그룹(`grp_delay`)을 오직 '대기' 노드(`current_type == "delay"`)일 때만 표시하고 저장하도록 개선.
+   - `ui/inspector_widget.py`: 퀵 액션 추가(`_on_quick_add_action`) 시 마우스/키보드/텍스트/비프음 등 비-대기 액션은 `delay_seconds=0.0`, 대기 노드만 `delay_seconds=1.0` 부여.
+3. 인스펙터 액션 테이블 컬럼 재구성 및 '#' 열 제거:
+   - 기존 7개 컬럼(`["#", "액션 유형", "좌표 / 키 / 텍스트", "오프셋", "대기", "로그", "삭제"]`)에서 '#' 열과 기존 '대기' 열을 제거하고, '좌표 / 키 / 텍스트'를 '좌표 / 키 / 텍스트 / 대기'로 통합 변경 (총 5개 컬럼):
+     - Col 0: 액션 유형
+     - Col 1: 좌표 / 키 / 텍스트 / 대기
+     - Col 2: 오프셋
+     - Col 3: 로그
+     - Col 4: 삭제
+   - '좌표 / 키 / 텍스트 / 대기' 열에 대기 액션 노드의 대기 시간(예: `1.5초`)을 깔끔하게 출력.
+   - `ActionColumnDelegate`(`ui/inspector_action_table.py`): 대기 노드인 경우 Col 1을 클릭하여 인라인 DoubleSpinBox로 즉시 대기 시간 직접 수정 가능하도록 델리게이트 연동.
+4. 단위 테스트 갱신 및 검증:
+   - `tests/test_inspector_action_table.py`의 5개 컬럼 스키마 및 대기 노드 Col 1 인라인 편집, 마우스 노드 좌표 표시 테스트 전면 통과 검증 (9개 테스트 All PASS).
+
+[영향 파일 목록 / Affected Files]
+- core/models.py
+- core/input_controller.py
+- core/runner.py
+- core/recorder.py
+- ui/action_editor_dialog.py
+- ui/coordinate_picker_dialog.py
+- ui/inspector_action_table.py
+- ui/inspector_widget.py
+- tests/test_inspector_action_table.py
+- history/2026-11-04_155830_액션시퀀스_대기노드일원화_및_테이블컬럼개선.txt

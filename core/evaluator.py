@@ -147,12 +147,16 @@ class ConditionEvaluator:
             target = p.get("target_rgb", (0, 0, 0))
             actual = p.get("actual_rgb", (0, 0, 0))
             passed = p.get("passed", False)
-            status_str = "일치" if passed else "불일치"
             diff_r = abs(actual[0] - target[0])
             diff_g = abs(actual[1] - target[1])
             diff_b = abs(actual[2] - target[2])
             mode = p.get("match_mode", "match")
-            mode_tag = " [불일치검사]" if mode == "not_match" else ""
+            if mode == "not_match":
+                status_str = "충족(상이)" if passed else "미충족(동일)"
+                mode_tag = " [불일치검사]"
+            else:
+                status_str = "일치" if passed else "불일치"
+                mode_tag = ""
             lines.append(
                 f"• #{idx} 기준: RGB {target[0]},{target[1]},{target[2]} / "
                 f"감지: RGB {actual[0]},{actual[1]},{actual[2]} / "

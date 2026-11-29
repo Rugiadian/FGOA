@@ -291,6 +291,84 @@ class TestMismatchToggleAndOrCondition(unittest.TestCase):
 
         win.close()
 
+    def test_10_not_match_mode_evaluator_format_log(self):
+        """Verify format_mismatch_log properly labels not_match points with [충족(상이)] or [미충족(동일)]."""
+        point_results = [
+            {
+                "point_id": "pt_diff",
+                "x": 10,
+                "y": 20,
+                "target_rgb": (0, 0, 0),
+                "actual_rgb": (255, 255, 255),
+                "tolerance": 15,
+                "match_mode": "not_match",
+                "passed": True
+            },
+            {
+                "point_id": "pt_same",
+                "x": 30,
+                "y": 40,
+                "target_rgb": (0, 0, 0),
+                "actual_rgb": (0, 0, 0),
+                "tolerance": 15,
+                "match_mode": "not_match",
+                "passed": False
+            }
+        ]
+        log_str = ConditionEvaluator.format_mismatch_log(point_results)
+        self.assertIn("[충족(상이)] [불일치검사]", log_str)
+        self.assertIn("[미충족(동일)] [불일치검사]", log_str)
+
+    def test_11_inspector_live_test_with_not_match_point(self):
+        """Verify InspectorWidget condition test shows intuitive [참 / 조건 충족] or [거짓 / 조건 미충족] tags."""
+        proj = Project()
+        pt_not = ColorPoint(x=10, y=10, r=0, g=0, b=0, tolerance=15, match_mode="not_match")
+        cond = Condition(name="블랙 대기 조건", logic_operator="AND", points=[pt_not])
+        proj.add_condition(cond)
+        scen = Scenario(name="블랙 대기", condition_id=cond.id)
+        proj.scenarios.append(scen)
+
+        insp = InspectorWidget()
+        insp.set_project(proj)
+        insp.set_scenario(scen)
+        insp.target_hwnd = 12345
+
+        # 1. Mock evaluate returning True (color differs -> condition satisfied)
+        mock_eval_pass = (True, [{
+            "point_id": pt_not.id,
+            "x": pt_not.x,
+            "y": pt_not.y,
+            "target_rgb": (0, 0, 0),
+            "actual_rgb": (200, 200, 200),
+            "tolerance": 15,
+            "match_mode": "not_match",
+            "passed": True
+        }])
+
+        from unittest.mock import patch
+        with patch("ui.inspector_widget.ConditionEvaluator.evaluate", return_value=mock_eval_pass):
+            insp._on_test_condition_now()
+            self.assertIn("[참 / 조건 충족]", insp.lbl_cond_test_result.text())
+            self.assertIn("1/1개 조건 충족", insp.lbl_cond_test_result.text())
+
+        # 2. Mock evaluate returning False (color same -> condition NOT satisfied)
+        mock_eval_fail = (False, [{
+            "point_id": pt_not.id,
+            "x": pt_not.x,
+            "y": pt_not.y,
+            "target_rgb": (0, 0, 0),
+            "actual_rgb": (0, 0, 0),
+            "tolerance": 15,
+            "match_mode": "not_match",
+            "passed": False
+        }])
+
+        with patch("ui.inspector_widget.ConditionEvaluator.evaluate", return_value=mock_eval_fail):
+            insp._on_test_condition_now()
+            self.assertIn("[거짓 / 조건 미충족]", insp.lbl_cond_test_result.text())
+            self.assertIn("0/1개 조건 충족", insp.lbl_cond_test_result.text())
+            self.assertIn("1개 조건 미충족", insp.lbl_cond_test_result.text())
+
 
 if __name__ == "__main__":
     unittest.main()

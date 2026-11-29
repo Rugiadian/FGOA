@@ -153,7 +153,9 @@ class MainWindowLogMixin:
                     clean_l = line.lstrip("•").strip()
                     escaped_l = html.escape(clean_l)
                     escaped_l = escaped_l.replace("[일치]", "<span style='color: #22c55e; font-weight: bold;'>[일치]</span>")
+                    escaped_l = escaped_l.replace("[충족(상이)]", "<span style='color: #22c55e; font-weight: bold;'>[충족(상이)]</span>")
                     escaped_l = escaped_l.replace("[불일치]", "<span style='color: #ef4444; font-weight: bold;'>[불일치]</span>")
+                    escaped_l = escaped_l.replace("[미충족(동일)]", "<span style='color: #ef4444; font-weight: bold;'>[미충족(동일)]</span>")
                     formatted_items.append(f"<div style='margin: 2px 0;'>&bull; {escaped_l}</div>")
                 inner_details = "".join(formatted_items)
 
@@ -286,18 +288,23 @@ class MainWindowLogMixin:
             self.runner.set_robust_trace_enabled(checked)
         self._append_log("INFO", f"⚙️ [설정] 강력 로그추적 모드가 {'활성화' if checked else '비활성화'}되었습니다.")
 
-    def _on_delete_trace_logs(self):
+    def update_trace_folder_size_display(self):
+        """강력 로그 추적 폴더의 현재 용량을 측정하여 삭제 버튼 텍스트에 표기합니다."""
+        if not hasattr(self, "btn_delete_trace") or self.btn_delete_trace is None:
+            return
         target_dir = get_trace_dir()
-        reply = QMessageBox.question(
-            self,
-            "추적 폴더 일괄 삭제",
-            f"강력 로그추적을 통해 저장된 모든 스크린샷과 루프 하위 폴더를 일괄 삭제하시겠습니까?\n\n대상 경로: {target_dir}\n(삭제 후 복구할 수 없습니다.)",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No
+        size_bytes = TraceLogger.get_trace_dir_size(target_dir)
+        size_str = TraceLogger.format_bytes(size_bytes)
+        self.btn_delete_trace.setText(f"🗑️ 추적 폴더 삭제 ({size_str})")
+
+    def _on_delete_trace_logs(self):
+        """강력 로그추적 폴더의 모든 스크린샷과 루프 하위 폴더를 팝업 없이 즉시 일괄 삭제하고 결과를 로그로 출력합니다."""
+        target_dir = get_trace_dir()
+        self._append_log("INFO", f"🗑️ [추적 폴더 삭제] 대상 경로: {target_dir} 일괄 정리를 시작합니다.")
+        res = TraceLogger.clean_all_trace_logs(target_dir)
+        freed_str = TraceLogger.format_bytes(res["freed_bytes"])
+        self._append_log(
+            "INFO",
+            f"🗑️ [추적 로그 정리 완료] 폴더 {res['deleted_dirs']}개, 파일 {res['deleted_files']}개 삭제 완료 (총 {freed_str} 확보)."
         )
-        if reply == QMessageBox.Yes:
-            res = TraceLogger.clean_all_trace_logs(target_dir)
-            freed_mb = res["freed_bytes"] / (1024 * 1024)
-            msg = f"강력 로그추적 폴더 정리 완료:\n폴더 {res['deleted_dirs']}개, 파일 {res['deleted_files']}개 삭제 (총 {freed_mb:.2f} MB 확보)"
-            self._append_log("INFO", f"🗑️ [추적 로그 정리] 폴더 {res['deleted_dirs']}개, 파일 {res['deleted_files']}개 ({freed_mb:.2f} MB) 일괄 삭제 완료.")
-            QMessageBox.information(self, "삭제 완료", msg)
+        self.update_trace_folder_size_display()

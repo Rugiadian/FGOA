@@ -22,14 +22,14 @@ class TestScenarioTableFlowAndUID(unittest.TestCase):
 
     def test_scenario_table_headers_and_resize_modes(self):
         table = self.main_win.tbl_scenarios
-        self.assertEqual(table.columnCount(), 7)
+        self.assertEqual(table.columnCount(), 6)
 
-        expected_headers = ["스냅샷", "고유 ID", "활성", "시나리오 이름", "인식조건 모듈", "액션시퀀스 모듈", "분기"]
-        headers = [table.horizontalHeaderItem(i).text() for i in range(7)]
+        expected_headers = ["스냅샷", "고유 ID", "활성", "시나리오 이름", "인식", "액션"]
+        headers = [table.horizontalHeaderItem(i).text() for i in range(6)]
         self.assertEqual(headers, expected_headers)
 
         header = table.horizontalHeader()
-        for i in range(7):
+        for i in range(6):
             self.assertEqual(header.sectionResizeMode(i), QHeaderView.Interactive, f"Column {i} must be Interactive")
 
     def test_scenario_table_dynamic_proportions(self):
@@ -43,15 +43,61 @@ class TestScenarioTableFlowAndUID(unittest.TestCase):
         self.assertEqual(header.sectionSize(1), 48)
         self.assertEqual(header.sectionSize(2), 38)
 
-        # Dynamic columns: 3 (name), 4 (cond), 5 (seq), 6 (branch)
+        # Dynamic columns: 3 (name), 4 (인식: C1..), 5 (액션: A1..)
         w3 = header.sectionSize(3)
         w4 = header.sectionSize(4)
         w5 = header.sectionSize(5)
-        w6 = header.sectionSize(6)
         self.assertGreater(w3, 70)
-        self.assertGreater(w4, 70)
-        self.assertGreater(w5, 70)
-        self.assertGreater(w6, 50)
+        self.assertGreater(w4, 40)
+        self.assertGreater(w5, 40)
+
+    def test_scenario_module_compact_id_display(self):
+        """Verify that '인식' and '액션' columns display compact node IDs (ex: C1, A1) or '-' for instant/empty."""
+        from core.models import Condition, ActionSequence
+        proj = Project()
+        cond1 = Condition(id="c_101", name="보스인식", condition_number=34)
+        seq1 = ActionSequence(id="s_202", name="궁극기연타", sequence_number=12)
+        proj.conditions.append(cond1)
+        proj.action_sequences.append(seq1)
+
+        s_mod = Scenario(id="scen_mod", name="모듈조합", condition_id="c_101", sequence_id="s_202")
+        s_inst = Scenario(id="scen_inst", name="인스턴트", condition_id=None, sequence_id=None)
+        proj.scenarios = [s_mod, s_inst]
+
+        self.main_win.project = proj
+        self.main_win._refresh_scenario_table()
+
+        table = self.main_win.tbl_scenarios
+        self.assertEqual(table.rowCount(), 2)
+
+        # Row 0 (모듈조합): '인식' must be 'C34', '액션' must be 'A12'
+        self.assertEqual(table.item(0, 4).text(), "C34")
+        self.assertEqual(table.item(0, 5).text(), "A12")
+
+        # Row 1 (인스턴트): '인식' and '액션' must be '-'
+        self.assertEqual(table.item(1, 4).text(), "-")
+        self.assertEqual(table.item(1, 5).text(), "-")
+
+    def test_scenario_name_double_click_rename(self):
+        """Verify double-clicking scenario name column (col 3) prompts rename dialog and updates name."""
+        from unittest.mock import patch
+        from PyQt5.QtWidgets import QInputDialog
+        scen = self.main_win.project.scenarios[0]
+
+        with patch.object(QInputDialog, "getText", return_value=("전투 진입 루틴", True)):
+            self.main_win._on_scenario_cell_double_clicked(0, 3)
+
+        self.assertEqual(scen.name, "전투 진입 루틴")
+        self.assertEqual(self.main_win.tbl_scenarios.item(0, 3).text(), "전투 진입 루틴")
+
+    def test_inspector_condition_panel_scenario_node_info_removed(self):
+        """Verify scenario node controls (header_card) are NOT in the condition panel layout."""
+        self.assertFalse(self.inspector.header_card.isVisible())
+        # Header card must not be part of upper_container layout
+        upper_box = self.inspector.condition_card.parentWidget()
+        if upper_box and upper_box.layout():
+            layout_items = [upper_box.layout().itemAt(i).widget() for i in range(upper_box.layout().count()) if upper_box.layout().itemAt(i).widget()]
+            self.assertNotIn(self.inspector.header_card, layout_items)
 
     def test_scenario_uid_s_prefix_formatting(self):
         proj = Project()

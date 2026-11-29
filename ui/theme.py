@@ -121,6 +121,7 @@ QPushButton:pressed {{
 
 QPushButton:disabled,
 QPushButton#btn_run:disabled,
+QPushButton#btn_run_idle:disabled,
 QPushButton#btn_run_selected:disabled,
 QPushButton#btn_stop:disabled,
 QPushButton#btn_pause:disabled,
@@ -133,6 +134,7 @@ QPushButton#btn_primary:disabled {{
 
 /* Playback Control Buttons (하단 시나리오 재생 컨트롤 - 누르기 쉬운 버튼형) */
 QPushButton#btn_run,
+QPushButton#btn_run_idle,
 QPushButton#btn_run_selected,
 QPushButton#btn_pause,
 QPushButton#btn_stop,
@@ -155,6 +157,19 @@ QPushButton#btn_run:hover {{
 }}
 QPushButton#btn_run:pressed {{
     background-color: #166534;
+}}
+
+QPushButton#btn_run_idle {{
+    background-color: #6366f1;
+    color: #ffffff;
+    border: 1px solid #4f46e5;
+}}
+QPushButton#btn_run_idle:hover {{
+    background-color: #4f46e5;
+    border-color: #4338ca;
+}}
+QPushButton#btn_run_idle:pressed {{
+    background-color: #4338ca;
 }}
 
 QPushButton#btn_run_selected {{
@@ -231,7 +246,7 @@ QPushButton#btn_test_anti_burn:pressed {{
     background-color: #e2e8f0;
 }}
 
-QPushButton#btn_prevent_screensaver {{
+QPushButton#btn_prevent_screensaver, QPushButton#btn_auto_release_on_finish {{
     min-height: 22px;
     background-color: #f8fafc;
     border: 1px solid #cbd5e1;
@@ -241,23 +256,76 @@ QPushButton#btn_prevent_screensaver {{
     font-size: 8.5pt;
     font-weight: 600;
 }}
-QPushButton#btn_prevent_screensaver:hover {{
+QPushButton#btn_prevent_screensaver:hover, QPushButton#btn_auto_release_on_finish:hover {{
     background-color: #f1f5f9;
     border-color: #94a3b8;
     color: #1e293b;
 }}
-QPushButton#btn_prevent_screensaver:checked {{
+QPushButton#btn_prevent_screensaver:checked, QPushButton#btn_auto_release_on_finish:checked {{
     background-color: #059669;
     border: 1px solid #047857;
     color: #ffffff;
     font-weight: bold;
 }}
-QPushButton#btn_prevent_screensaver:checked:hover {{
+QPushButton#btn_prevent_screensaver:checked:hover, QPushButton#btn_auto_release_on_finish:checked:hover {{
     background-color: #047857;
     border-color: #065f46;
 }}
-QPushButton#btn_prevent_screensaver:checked:pressed {{
+QPushButton#btn_prevent_screensaver:checked:pressed, QPushButton#btn_auto_release_on_finish:checked:pressed {{
     background-color: #065f46;
+}}
+
+#row2_reorder_bar QPushButton {{
+    padding: 3px 6px;
+    font-size: 8.5pt;
+}}
+
+QPushButton#btn_lock_scenario_order, QPushButton#btn_lock_layout, QPushButton#btn_default_layout {{
+    min-height: 22px;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #64748b;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 8.5pt;
+    font-weight: 600;
+}}
+QPushButton#btn_lock_scenario_order:hover, QPushButton#btn_lock_layout:hover, QPushButton#btn_default_layout:hover {{
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #1e293b;
+}}
+QPushButton#btn_lock_scenario_order:checked, QPushButton#btn_lock_layout:checked {{
+    background-color: #ea580c;
+    border: 1px solid #c2410c;
+    color: #ffffff;
+    font-weight: bold;
+}}
+QPushButton#btn_lock_scenario_order:checked:hover, QPushButton#btn_lock_layout:checked:hover {{
+    background-color: #c2410c;
+    border-color: #9a3412;
+}}
+QPushButton#btn_lock_scenario_order:checked:pressed, QPushButton#btn_lock_layout:checked:pressed {{
+    background-color: #9a3412;
+}}
+
+QPushButton#btn_playback_pos, QPushButton#btn_playback_float {{
+    min-height: 26px;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: 8.5pt;
+    font-weight: 600;
+}}
+QPushButton#btn_playback_pos:hover, QPushButton#btn_playback_float:hover {{
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}}
+QPushButton#btn_playback_pos:pressed, QPushButton#btn_playback_float:pressed {{
+    background-color: #e2e8f0;
 }}
 
 QPushButton#btn_primary {{
@@ -393,13 +461,35 @@ QTableWidget QSpinBox::down-button, QTableWidget QDoubleSpinBox::down-button {{
     padding: 0px;
 }}
 
-QSpinBox#spin_loops {{
-    padding-right: 24px;
+QSpinBox#spin_loops, QSpinBox#spin_anti_burn_min, QSpinBox#spin_anti_burn_hold_min {{
+    padding-right: 52px;
 }}
 
-QSpinBox#spin_loops::up-button, QSpinBox#spin_loops::down-button {{
-    width: 24px;
-    padding: 2px;
+QPushButton#btn_spin_up, QPushButton#btn_spin_down {{
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    background-color: #f1f5f9;
+    color: #334155;
+    font-size: 7.5pt;
+    font-weight: bold;
+    padding: 0px;
+    margin: 0px;
+}}
+
+QPushButton#btn_spin_up:hover, QPushButton#btn_spin_down:hover {{
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+    color: #0f172a;
+}}
+
+QPushButton#btn_spin_up:pressed, QPushButton#btn_spin_down:pressed {{
+    background-color: #cbd5e1;
+}}
+
+QPushButton#btn_spin_up:disabled, QPushButton#btn_spin_down:disabled {{
+    background-color: #f8fafc;
+    color: #94a3b8;
+    border-color: #e2e8f0;
 }}
 
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
@@ -525,6 +615,14 @@ QSplitter::handle:vertical {{
 }}
 QSplitter::handle:vertical:hover {{
     background-color: #94a3b8;
+}}
+
+QScrollArea#scroll_playback {{
+    background: transparent;
+    border: none;
+}}
+QScrollArea#scroll_playback > QWidget > QWidget {{
+    background: transparent;
 }}
 
 QDockWidget {{
@@ -703,6 +801,7 @@ QPushButton:pressed {{
 
 QPushButton:disabled,
 QPushButton#btn_run:disabled,
+QPushButton#btn_run_idle:disabled,
 QPushButton#btn_run_selected:disabled,
 QPushButton#btn_stop:disabled,
 QPushButton#btn_pause:disabled,
@@ -715,6 +814,7 @@ QPushButton#btn_primary:disabled {{
 
 /* Playback Control Buttons (하단 시나리오 재생 컨트롤 - 누르기 쉬운 버튼형) */
 QPushButton#btn_run,
+QPushButton#btn_run_idle,
 QPushButton#btn_run_selected,
 QPushButton#btn_pause,
 QPushButton#btn_stop,
@@ -737,6 +837,19 @@ QPushButton#btn_run:hover {{
 }}
 QPushButton#btn_run:pressed {{
     background-color: #144a18;
+}}
+
+QPushButton#btn_run_idle {{
+    background-color: #4338ca;
+    color: #ffffff;
+    border: 1px solid #4f46e5;
+}}
+QPushButton#btn_run_idle:hover {{
+    background-color: #4f46e5;
+    border-color: #6366f1;
+}}
+QPushButton#btn_run_idle:pressed {{
+    background-color: #3730a3;
 }}
 
 QPushButton#btn_run_selected {{
@@ -813,7 +926,7 @@ QPushButton#btn_test_anti_burn:pressed {{
     background-color: #1e1e24;
 }}
 
-QPushButton#btn_prevent_screensaver {{
+QPushButton#btn_prevent_screensaver, QPushButton#btn_auto_release_on_finish {{
     min-height: 22px;
     background-color: #2b2b36;
     border: 1px solid #4a4a5a;
@@ -823,23 +936,76 @@ QPushButton#btn_prevent_screensaver {{
     font-size: 8.5pt;
     font-weight: 600;
 }}
-QPushButton#btn_prevent_screensaver:hover {{
+QPushButton#btn_prevent_screensaver:hover, QPushButton#btn_auto_release_on_finish:hover {{
     background-color: #383848;
     border-color: #636378;
     color: #f0f0f5;
 }}
-QPushButton#btn_prevent_screensaver:checked {{
+QPushButton#btn_prevent_screensaver:checked, QPushButton#btn_auto_release_on_finish:checked {{
     background-color: #059669;
     border: 1px solid #10b981;
     color: #ffffff;
     font-weight: bold;
 }}
-QPushButton#btn_prevent_screensaver:checked:hover {{
+QPushButton#btn_prevent_screensaver:checked:hover, QPushButton#btn_auto_release_on_finish:checked:hover {{
     background-color: #10b981;
     border-color: #34d399;
 }}
-QPushButton#btn_prevent_screensaver:checked:pressed {{
+QPushButton#btn_prevent_screensaver:checked:pressed, QPushButton#btn_auto_release_on_finish:checked:pressed {{
     background-color: #047857;
+}}
+
+#row2_reorder_bar QPushButton {{
+    padding: 3px 6px;
+    font-size: 8.5pt;
+}}
+
+QPushButton#btn_lock_scenario_order, QPushButton#btn_lock_layout, QPushButton#btn_default_layout {{
+    min-height: 22px;
+    background-color: #2b2b36;
+    border: 1px solid #4a4a5a;
+    color: #94a3b8;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 8.5pt;
+    font-weight: 600;
+}}
+QPushButton#btn_lock_scenario_order:hover, QPushButton#btn_lock_layout:hover, QPushButton#btn_default_layout:hover {{
+    background-color: #383848;
+    border-color: #636378;
+    color: #f0f0f5;
+}}
+QPushButton#btn_lock_scenario_order:checked, QPushButton#btn_lock_layout:checked {{
+    background-color: #ea580c;
+    border: 1px solid #f97316;
+    color: #ffffff;
+    font-weight: bold;
+}}
+QPushButton#btn_lock_scenario_order:checked:hover, QPushButton#btn_lock_layout:checked:hover {{
+    background-color: #f97316;
+    border-color: #fb923c;
+}}
+QPushButton#btn_lock_scenario_order:checked:pressed, QPushButton#btn_lock_layout:checked:pressed {{
+    background-color: #c2410c;
+}}
+
+QPushButton#btn_playback_pos, QPushButton#btn_playback_float {{
+    min-height: 26px;
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: 8.5pt;
+    font-weight: 600;
+}}
+QPushButton#btn_playback_pos:hover, QPushButton#btn_playback_float:hover {{
+    background-color: #334155;
+    border-color: #64748b;
+    color: #ffffff;
+}}
+QPushButton#btn_playback_pos:pressed, QPushButton#btn_playback_float:pressed {{
+    background-color: #0f172a;
 }}
 
 QPushButton#btn_primary {{
@@ -975,13 +1141,35 @@ QTableWidget QSpinBox::down-button, QTableWidget QDoubleSpinBox::down-button {{
     padding: 0px;
 }}
 
-QSpinBox#spin_loops {{
-    padding-right: 24px;
+QSpinBox#spin_loops, QSpinBox#spin_anti_burn_min, QSpinBox#spin_anti_burn_hold_min {{
+    padding-right: 52px;
 }}
 
-QSpinBox#spin_loops::up-button, QSpinBox#spin_loops::down-button {{
-    width: 24px;
-    padding: 2px;
+QPushButton#btn_spin_up, QPushButton#btn_spin_down {{
+    border: 1px solid #475569;
+    border-radius: 3px;
+    background-color: #334155;
+    color: #f1f5f9;
+    font-size: 7.5pt;
+    font-weight: bold;
+    padding: 0px;
+    margin: 0px;
+}}
+
+QPushButton#btn_spin_up:hover, QPushButton#btn_spin_down:hover {{
+    background-color: #475569;
+    border-color: #64748b;
+    color: #ffffff;
+}}
+
+QPushButton#btn_spin_up:pressed, QPushButton#btn_spin_down:pressed {{
+    background-color: #1e293b;
+}}
+
+QPushButton#btn_spin_up:disabled, QPushButton#btn_spin_down:disabled {{
+    background-color: #1e293b;
+    color: #64748b;
+    border-color: #334155;
 }}
 
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
@@ -1106,6 +1294,14 @@ QSplitter::handle:vertical {{
 }}
 QSplitter::handle:vertical:hover {{
     background-color: #3d3d4d;
+}}
+
+QScrollArea#scroll_playback {{
+    background: transparent;
+    border: none;
+}}
+QScrollArea#scroll_playback > QWidget > QWidget {{
+    background: transparent;
 }}
 
 QDockWidget {{

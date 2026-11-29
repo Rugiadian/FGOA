@@ -1,0 +1,29 @@
+[일시 / Timestamp]
+2026-11-15 20:17:58 ~ 2026-11-15 20:21:50
+
+[요청 내용 / User Request]
+루프 제한 시간은 전체 플레이 시간이 아니라 시나리오 루프 한회 완주하는 시간이야. 루프 제한이 15분이면 5분씩 10번 돌아도 안 멈춰야 해.
+
+[결과 요약 / Summary of Results]
+1. 시나리오 루프 시간 제한 기준을 전체 총 누적 시간에서 "단일 루프 회차 1회 완주 소요 시간(Per-Loop Timeout)"으로 정밀 전환:
+   - core/runner.py:
+     * loop_start_time, loop_paused_duration 속성 추가.
+     * 매 루프 회차(current_loop) 시작 시점(--- 루프 회차 N 시작 ---)마다 loop_start_time을 새로 갱신하고 loop_paused_duration을 0.0으로 자동 리셋.
+     * 루프 1회차 완료(sig_loop_completed) 시 타이머를 리셋하여 루프 간 대기(loop_delay_seconds) 중에는 타임아웃이 걸리지 않도록 처리.
+     * _get_elapsed_loop_time() 메서드를 통해 현재 진행 중인 단일 회차의 순수 실행 시간(일시정지 제외)만을 정밀 계산.
+     * _check_max_runtime_exceeded()에서 현재 회차의 소요 시간이 제한 시간을 초과했을 때만 "루프 N회차 소요 시간({mins}분 제한) 초과" 경고 로그와 함께 안전하게 자동 정지하도록 구현.
+     * 따라서 루프 제한이 15분일 때, 회차당 5분씩 걸리는 작업은 10번, 100번을 돌아도 매 회차가 5분 이내이므로 절대 멈추지 않으며, 특정 회차에서 렉/재시도 루프 등으로 15분 이상 머무를 때만 스턱(Stuck) 방지 타임아웃으로 안전 정지됨.
+
+2. UI 툴팁 및 안내 문구 보강:
+   - ui/main_window.py:
+     * 체크박스 및 스핀박스 툴팁을 "시나리오 루프 1회 완주 시간이 설정된 시간을 초과하면 자동으로 정지합니다. (매 루프 회차마다 시간 리셋, 예: 15분)"으로 갱신하여 사용자가 회차별 타임아웃임을 직관적으로 파악할 수 있도록 개선.
+
+3. 단위 테스트 작성 및 검증 (tests/test_idle_mode_and_runtime_limit.py):
+   - test_runner_does_not_stop_if_each_loop_finishes_within_limit 테스트 추가: 회차별 소요 시간이 제한 시간보다 짧은 경우, 전체 실행 시간이 제한 시간을 초과하더라도 루프가 멈추지 않고 전 회차 정상 완주("완료")함을 검증.
+   - test_runner_stops_when_single_loop_exceeds_limit 테스트: 특정 회차가 제한 시간을 초과할 때 즉시 타임아웃으로 정지함을 검증 (8개 테스트 전수 통과).
+
+[영향 파일 목록 / Affected Files]
+- core/runner.py
+- ui/main_window.py
+- tests/test_idle_mode_and_runtime_limit.py
+- history/2026-11-15_202150_루프제한시간_단일회차완주기준_타임아웃_개선.txt

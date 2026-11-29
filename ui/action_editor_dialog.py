@@ -318,12 +318,12 @@ class SingleActionDialog(QDialog):
         self.grp_custom_log.setVisible(current_type != "log_message")
         self.grp_coord_antiban.setVisible(current_type in ("mouse_click", "mouse_drag"))
 
-        # 대기 시간 설정: delay 액션일 때는 주 대기 시간, 기타 액션일 때는 실행 후 대기 시간으로 항상 제공
+        # 대기 시간 설정: delay 액션일 때만 제공
         if current_type == "delay":
             self.grp_delay.setTitle("⏳ 정밀 대기 시간 설정 (초)")
         else:
             self.grp_delay.setTitle("⏳ 액션 실행 후 대기 시간 (초)")
-        self.grp_delay.setVisible(True)
+        self.grp_delay.setVisible(current_type == "delay")
 
     def _on_ok(self):
         # Action type is already set via type button
@@ -355,7 +355,10 @@ class SingleActionDialog(QDialog):
             self.action.custom_log = self.action.log_text
 
         # 대기 시간: 모든 액션에서 설정된 값 저장
-        self.action.delay_seconds = self.spin_delay.value()
+        if self.action.action_type == "delay":
+            self.action.delay_seconds = self.spin_delay.value()
+        else:
+            self.action.delay_seconds = 0.0
 
         # 커스텀 로그: 비어있으면 자동으로 "" (Off로 인식)
         self.action.custom_log = self.txt_custom_log.text().strip()

@@ -21,7 +21,72 @@ WM_SYSCOMMAND = 0x0112
 SC_SCREENSAVE = 0xF140
 SC_MONITORPOWER = 0xF170
 SPI_GETSCREENSAVERRUNNING = 0x0072
+SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000
+SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001
+SPIF_SENDCHANGE = 0x0002
 WM_CLOSE = 0x0010
+
+
+class ForegroundLockManager:
+    """
+    Protects user focus and prevents background emulators/apps from hijacking
+    the Windows foreground focus via SetForegroundWindow during PostMessage automation.
+    """
+    _original_timeout: Optional[int] = None
+    _is_locked: bool = False
+
+    @classmethod
+    def enable_foreground_lock(cls, lock_timeout_ms: int = 200000) -> bool:
+        """
+        Enforces OS-level foreground lock timeout (default 200,000ms = Windows default).
+        Prevents background applications from calling SetForegroundWindow to hijack active user focus.
+        """
+        try:
+            user32 = ctypes.windll.user32
+            cur_timeout = ctypes.c_uint()
+            if user32.SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, ctypes.byref(cur_timeout), 0):
+                if cls._original_timeout is None:
+                    cls._original_timeout = cur_timeout.value
+
+                # If current timeout is less than the lock timeout (e.g. 0), raise it
+                if cur_timeout.value < lock_timeout_ms:
+                    user32.SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, lock_timeout_ms, SPIF_SENDCHANGE)
+
+            # Also lock SetForegroundWindow if caller is or was foreground
+            try:
+                user32.LockSetForegroundWindow(1)  # LSFW_LOCK
+            except Exception:
+                pass
+
+            cls._is_locked = True
+            return True
+        except Exception:
+            return False
+
+    @classmethod
+    def restore_foreground_lock(cls) -> bool:
+        """Restores original OS foreground lock timeout."""
+        if not cls._is_locked:
+            return False
+        try:
+            user32 = ctypes.windll.user32
+            try:
+                user32.LockSetForegroundWindow(2)  # LSFW_UNLOCK
+            except Exception:
+                pass
+
+            if cls._original_timeout is not None:
+                user32.SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, cls._original_timeout, SPIF_SENDCHANGE)
+                cls._original_timeout = None
+            cls._is_locked = False
+            return True
+        except Exception:
+            return False
+
+    @classmethod
+    def is_locked(cls) -> bool:
+        """Returns True if foreground lock is currently enforced."""
+        return cls._is_locked
 
 
 class PowerManager:

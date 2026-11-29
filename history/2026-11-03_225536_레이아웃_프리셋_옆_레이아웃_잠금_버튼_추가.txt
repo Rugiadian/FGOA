@@ -1,0 +1,40 @@
+================================================================================
+FGOA Work History Log
+================================================================================
+
+[일시 / Timestamp]
+- 시작: 2026-11-03 22:52:23
+- 완료: 2026-11-03 22:55:36
+
+[요청 내용 / User Request]
+레이아웃 잠금 버튼 추가. 레이아웃 프리셋 선택 옆에 추가.
+
+[결과 요약 / Summary of Results]
+1. 레이아웃 잠금 버튼 (`btn_lock_layout`) 추가:
+   - 상단 툴바 2번째 행(Row 2)의 레이아웃 프리셋 선택 콤보박스(`combo_layout`) 바로 오른쪽에 레이아웃 잠금 토글 버튼(`self.btn_lock_layout`)을 배치.
+   - 체크 가능한 QPushButton 형태로, 상태에 따라 "🔓 잠금" <-> "🔒 잠금" 텍스트 및 상세 도움말 툴팁이 자동 갱신됨.
+
+2. QDockWidget 이동 및 탈착 방지 잠금 로직 구현:
+   - 잠금 활성화(ON) 시: 모든 독 위젯(`dock_scenarios`, `dock_inspector`, `dock_actions`, `dock_log`, `dock_playback`, `dock_options`)의 `features`를 `QDockWidget.NoDockWidgetFeatures`로 전환하여 타이틀바 드래그 이동(Movable), 탈착(Floatable), 닫기(Closable)를 완전히 잠금.
+   - 플레이백 및 실행 옵션 내부의 탈착 편의 버튼("🪟 탈착") 및 상단 배치 버튼도 비활성화(`setEnabled(False)`)하여 레이아웃이 임의로 변경되지 않도록 보호.
+   - 잠금 해제(OFF) 시: 모든 독 위젯의 이동, 탈착, 닫기 기능을 원래대로 복원하고 편의 버튼 재활성화.
+
+3. 설정 영구 보존 및 레이아웃 프리셋 연동:
+   - 앱 종료 시 `layout_locked` 상태가 설정 파일(`_save_app_config`)에 저장되며, 다음 앱 실행 시(`_apply_ui_config`) 그대로 복원됨.
+   - 레이아웃 프리셋(`apply_layout`)을 변경하더라도 현재 잠금 상태(`_layout_locked`)가 유지되도록 처리.
+
+4. 테마 스타일링:
+   - `ui/theme.py`에 `QPushButton#btn_lock_layout`을 시나리오 순서 잠금 버튼과 일관된 스타일(Light/Dark 모드 시 체크 상태 주황색 하이라이트)로 적용.
+
+5. 테스트 검증:
+   - 신규 단위 테스트 `tests/test_layout_lock.py` (4개 테스트) 작성 및 통과 확인.
+   - 기존 독/레이아웃 단위 테스트 (`test_dock_playback_and_options.py`, `test_builtin_playback_position.py`, `test_presets_and_layouts.py`) 전체 통과 확인.
+
+[영향 파일 목록 / Affected Files]
+- ui/main_window.py (수정)
+- ui/main_window_parts/config_lifecycle.py (수정)
+- ui/main_window_parts/layout_theme_manager.py (수정)
+- ui/theme.py (수정)
+- tests/test_layout_lock.py (신규 생성)
+- history/2026-11-03_225536_레이아웃_프리셋_옆_레이아웃_잠금_버튼_추가.txt (신규 생성)
+================================================================================

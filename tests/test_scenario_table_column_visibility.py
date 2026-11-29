@@ -53,14 +53,13 @@ class TestScenarioTableColumnVisibility(unittest.TestCase):
         self.assertEqual(received_signals[-1], (COL_CONDITION, True))
 
     def test_hide_all_toggleable_columns_adjusts_width(self):
-        """Verify that when condition, action, and branch are hidden, scenario name expands to fill available width."""
+        """Verify that when condition and action are hidden, scenario name expands to fill available width."""
         self.table.resize(800, 400)
         self.table.adjust_column_widths()
 
-        # Hide columns 4, 5, 6
+        # Hide columns 4, 5
         self.table.set_column_visible(COL_CONDITION, False)
         self.table.set_column_visible(COL_ACTION, False)
-        self.table.set_column_visible(COL_BRANCH, False)
 
         header = self.table.horizontalHeader()
         w_name = header.sectionSize(COL_NAME)
@@ -80,11 +79,11 @@ class TestScenarioTableColumnVisibility(unittest.TestCase):
         menu = self.table.create_column_visibility_menu()
         actions = menu.actions()
 
-        # Should have 3 toggleable actions + separator + show all action
+        # Should have 2 toggleable actions (인식, 액션) + separator + show all action
         toggle_actions = [a for a in actions if a.isCheckable()]
-        self.assertEqual(len(toggle_actions), 3)
+        self.assertEqual(len(toggle_actions), 2)
 
-        # Uncheck first toggle action (Condition)
+        # Uncheck first toggle action (Condition / 인식)
         act_cond = toggle_actions[0]
         self.assertEqual(act_cond.data(), COL_CONDITION)
         self.assertTrue(act_cond.isChecked())
@@ -99,23 +98,19 @@ class TestScenarioTableColumnVisibility(unittest.TestCase):
         """Verify column visibility dictionary export and import."""
         self.table.set_column_visible(COL_CONDITION, False)
         self.table.set_column_visible(COL_ACTION, True)
-        self.table.set_column_visible(COL_BRANCH, False)
 
         state = self.table.get_column_visibility_state()
         self.assertFalse(state[str(COL_CONDITION)])
         self.assertTrue(state[str(COL_ACTION)])
-        self.assertFalse(state[str(COL_BRANCH)])
 
         # Test restoring from friendly name state
         new_state = {
             "condition": True,
             "action": False,
-            "branch": True,
         }
         self.table.set_column_visibility_state(new_state)
         self.assertTrue(self.table.is_column_visible(COL_CONDITION))
         self.assertFalse(self.table.is_column_visible(COL_ACTION))
-        self.assertTrue(self.table.is_column_visible(COL_BRANCH))
 
     def test_toolbar_button_and_apply_ui_config(self):
         """Verify toolbar button exists with menu and _apply_ui_config restores column settings."""
@@ -127,13 +122,11 @@ class TestScenarioTableColumnVisibility(unittest.TestCase):
             "scenario_columns_visible": {
                 "condition": False,
                 "action": False,
-                "branch": False,
             }
         }
         self.main_win._apply_ui_config(cfg)
         self.assertFalse(self.table.is_column_visible(COL_CONDITION))
         self.assertFalse(self.table.is_column_visible(COL_ACTION))
-        self.assertFalse(self.table.is_column_visible(COL_BRANCH))
 
 
 if __name__ == "__main__":

@@ -179,13 +179,26 @@ class WindowManager:
 
     @staticmethod
     def bring_to_foreground(hwnd: int) -> bool:
-        """Activate and bring target window to front."""
+        """Activate and bring target window to front, restoring normal window attributes."""
         if not win32gui.IsWindow(hwnd):
             return False
+        # Remove WS_EX_NOACTIVATE if set by background automation mode
+        try:
+            from core.input_controller import InputController
+            InputController.remove_no_activate_style(hwnd)
+        except Exception:
+            pass
+
+        try:
+            ctypes.windll.user32.LockSetForegroundWindow(2)  # LSFW_UNLOCK
+        except Exception:
+            pass
+
         try:
             # If minimized, restore it
             if win32gui.IsIconic(hwnd):
                 win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+            ctypes.windll.user32.BringWindowToTop(hwnd)
             win32gui.SetForegroundWindow(hwnd)
             return True
         except Exception:
@@ -196,6 +209,7 @@ class WindowManager:
                 fore_hwnd = win32gui.GetForegroundWindow()
                 fore_thread, _ = win32process.GetWindowThreadProcessId(fore_hwnd)
                 ctypes.windll.user32.AttachThreadInput(cur_thread, fore_thread, True)
+                ctypes.windll.user32.BringWindowToTop(hwnd)
                 win32gui.SetForegroundWindow(hwnd)
                 ctypes.windll.user32.AttachThreadInput(cur_thread, fore_thread, False)
                 return True

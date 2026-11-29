@@ -1,0 +1,26 @@
+================================================================================
+[일시 / Timestamp]: 2026-11-22 20:16:30
+[요청 내용 / User Request]:
+권장 진행 (인식 조건 분기 '불일치' 판정 관련 UI 표기 및 로그 직관성 개선 패치)
+
+[결과 요약 / Summary of Results]:
+1. evaluator.py 세부 로그 포맷팅 개선:
+   - not_match 모드인 포인트에 대해 [충족(상이)] / [미충족(동일)] [불일치검사] 로 명확히 출력되도록 개선
+   - 오차가 0인데도 [불일치]로 표기되던 모순적 표현 해결 (기존 match 모드는 [일치]/[불일치] 100% 호환 유지)
+2. log_manager.py 하이라이트 확장:
+   - [충족(상이)]에 녹색(#22c55e), [미충족(동일)]에 빨간색(#ef4444) 하이라이트 스타일 추가
+3. inspector_widget.py 실시간 판정 테스트 UI 개선:
+   - not_match 포인트 포함 시 [참 / 조건 충족], [거짓 / 조건 미충족] 헤더 라벨 명확화
+   - 조건 충족 개수 및 부합 여부 직관적 표기
+4. runner.py 런타임 로그 다듬기:
+   - not_match 포인트 시나리오 성공 시 '조건 충족! (판정: 성공 - n/n개 조건 충족)' 표기 (기존 시나리오는 '조건 일치!' 100% 호환)
+5. 단위 테스트 검증:
+   - test_mismatch_toggle_and_or_condition.py에 test_10, test_11 추가 및 18개 연관 테스트 전원 통과 확인
+
+[영향 파일 목록 / Affected Files]:
+- core/evaluator.py
+- core/runner.py
+- ui/inspector_widget.py
+- ui/main_window_parts/log_manager.py
+- tests/test_mismatch_toggle_and_or_condition.py
+================================================================================

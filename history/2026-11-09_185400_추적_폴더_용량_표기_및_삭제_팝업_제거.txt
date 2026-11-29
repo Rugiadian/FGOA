@@ -1,0 +1,33 @@
+[일시 / Timestamp]
+- 요청 시각: 2026-11-09 18:20:25
+- 완료 시각: 2026-11-09 18:54:00
+
+[요청 내용 / User Request]
+강력 로그 추적 폴더 삭제 버튼에 현재 사용 용량 표기. 전체 시나리오 한번 돌때만 용량 체크 갱신.
+춪거 폴더 삭제 누르면 뜨는 팝업창 내용을 로그로 옮기고 팝업창은 안뜨게 할 것. 삭제 버튼 누르면 더 누를거 없게
+
+[결과 요약 / Summary of Results]
+1. 추적 폴더 용량 계산 및 포맷 유틸리티 구현 (`core/trace_logger.py`):
+   - `TraceLogger.get_trace_dir_size(trace_base_dir)`: 추적 폴더 내 모든 파일의 총 바이트 크기를 재귀적으로 합산 계산.
+   - `TraceLogger.format_bytes(num_bytes)`: 0바이트일 때 "0.0 MB", 1024MB 미만 시 "X.X MB", 1024MB 이상 시 "X.XX GB"로 직관적으로 문자열 포맷팅.
+2. 삭제 버튼 용량 표기 및 갱신 슬롯 구현 (`ui/main_window_parts/log_manager.py`):
+   - `update_trace_folder_size_display()`: 현재 추적 폴더 용량을 측정하여 `🗑️ 추적 폴더 삭제 (X.X MB)` 형태로 버튼 텍스트를 자동 업데이트.
+   - 메인 윈도우 초기 로드 시점(`ui/main_window.py`)에서 초기 1회 용량 표기 호출.
+3. 전체 시나리오 1회 루프 완료 시에만 용량 갱신 연동 (`ui/main_window_parts/playback_controller.py`):
+   - 시나리오 실행 중 불필요한 빈번한 디스크 I/O를 원천 차단하기 위해, 전체 시나리오 루프 1회 완주 시점(`_on_loop_completed`)에만 `update_trace_folder_size_display()`를 호출하여 용량을 갱신하도록 구성.
+   - 실행 최종 종료 시점(`_on_runner_finished`)에서도 최종 용량을 반영.
+4. 삭제 시 확인/완료 팝업창 완전 제거 및 로그 전환 (`ui/main_window_parts/log_manager.py`):
+   - `QMessageBox.question` (확인창) 및 `QMessageBox.information` (완료창) 일체 제거.
+   - 삭제 버튼을 누르면 사용자 추가 클릭 없이 즉시 삭제 실행.
+   - 기존 팝업창에 출력되던 대상 폴더 경로, 삭제된 폴더 수, 파일 수, 확보된 용량을 UI 로그창(`_append_log`)에 상세 안내문으로 즉시 출력.
+   - 삭제 완료 직후 버튼 용량 표기를 즉시 `(0.0 MB)`로 갱신.
+5. 단위 테스트 작성 및 검증 (`tests/test_trace_size_and_delete.py`):
+   - 용량 계산, 버튼 텍스트 반영, 팝업 없는 삭제 및 UI 로그 출력, 루프 완료 시 갱신 슬롯 호출 등 4개 테스트 케이스 전체 통과 확인.
+
+[영향 파일 목록 / Affected Files]
+- core/trace_logger.py
+- ui/main_window.py
+- ui/main_window_parts/log_manager.py
+- ui/main_window_parts/playback_controller.py
+- tests/test_trace_size_and_delete.py
+- history/2026-11-09_185400_추적_폴더_용량_표기_및_삭제_팝업_제거.txt

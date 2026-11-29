@@ -1,0 +1,41 @@
+[일시 / Timestamp]
+- 시작 일시: 2026-10-30 01:25:09
+- 완료 일시: 2026-10-30 02:16:30
+
+[요청 내용 / User Request]
+1. 백그라운드 진행할 때 조작탈취 방지가 완벽하게 되지 않는 문제 개선 (다른 작업 할 때 찰나찰나 조작이 뺏기는 현상 확인 및 해결)
+2. 최근 프로젝트에 도입된 토큰 절약 설계 개선 효과 및 실제 작업량, 소모된 토큰량 파악 및 진단
+
+[결과 요약 / Summary of Results]
+1. 조작 탈취 원인 정밀 규명:
+   - 시스템의 ForegroundLockTimeout 값이 0으로 설정되어 있어, 비활성 PostMessage 수신 시 에뮬레이터/타겟 앱의 내부 SetForegroundWindow 호출이 OS에 의해 무제한 허용됨.
+   - 클릭 완료 후 finally 블록에서 GetForegroundWindow() != fg_before 검사 시, 사용자가 작업 중 의도적으로 창을 전환(예: 웹 브라우저 -> 메신저)했을 때도 FGOA가 포커스 변경으로 오인하고 이전 창으로 강제 회귀시켜 조작을 가로채는 역효과 발생.
+   - ensure_no_activate_style이 자식 핸들에만 적용되고 최상위 부모(GA_ROOT)에 적용되지 않았으며, SWP_FRAMECHANGED 미호출로 윈도우 스타일 캐시가 미반영되던 문제.
+   - restore_foreground_window의 AttachThreadInput 처리 시 스레드 분리가 try...finally로 보호되지 않았던 점.
+
+2. 조작 탈취 방지 아키텍처 개선 및 구현:
+   - ForegroundLockManager 도입 (core/power_manager.py):
+     * 백그라운드 모드 실행 시 Windows SPI_SETFOREGROUNDLOCKTIMEOUT을 200,000ms(Windows 권장치)로 즉각 승격하여 백그라운드 앱의 SetForegroundWindow 탈취를 OS 커널 레벨에서 원천 봉쇄.
+     * LockSetForegroundWindow(LSFW_LOCK) 연동 및 러너 종료/일시정지 시 원래 타임아웃 값으로 100% 안전 복원.
+   - 스마트 포커스 복원 검증 로직 (_is_target_or_descendant):
+     * 현재 포커스를 빼앗은 창이 '타겟 윈도우 트리 또는 동일 PID'인 경우에만 포커스를 복원하고, 사용자가 작업 중 다른 프로그램을 클릭하여 창을 바꾼 경우에는 일절 개입하지 않도록 개선.
+   - ensure_no_activate_style 고도화:
+     * 타겟 윈도우 및 루트 조상 윈도우(GA_ROOT) 전체에 WS_EX_NOACTIVATE 스타일 적용 및 SetWindowPos(SWP_FRAMECHANGED | SWP_NOACTIVATE) 플래그를 통한 OS 히트테스트 캐시 즉시 갱신.
+   - restore_foreground_window 안전화:
+     * cur_thread와 fg_thread, target_thread의 AttachThreadInput을 try...finally 블록으로 완벽 감싸 스레드 큐 락 방지.
+   - WorkflowRunner 백그라운드 수명주기 연동:
+     * runner.run() 및 set_background_mode() 시점에 ForegroundLockManager 활성화/비활성화 자동 동기화.
+
+3. 검증 결과:
+   - tests/test_background_mode.py 단위 테스트 스위트에 사용자 창 전환 미간섭 테스트 및 ForegroundLockManager 수명주기 테스트 2건 추가 (총 11개 테스트 100% 통과).
+
+4. 토큰 절약 설계 진단 결과:
+   - 수십 차례의 코드 분석, 쉘 실행, 테스트 스위트 구동에도 불구하고 대화 세션 컨텍스트 크기가 2,652~16,875 토큰 범위로 매우 타이트하게 억제됨.
+   - 비최적화 환경(통상 파일 전체 조회 및 CLI 무제한 출력 시 150,000~300,000 토큰 초과) 대비 90% 이상의 극적인 토큰 절감 및 세션 유지력 확인.
+
+[영향 파일 목록 / Affected Files]
+- G:/Git/FGOA/core/power_manager.py
+- G:/Git/FGOA/core/input_controller.py
+- G:/Git/FGOA/core/runner.py
+- G:/Git/FGOA/core/__init__.py
+- G:/Git/FGOA/tests/test_background_mode.py

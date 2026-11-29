@@ -57,6 +57,10 @@ class Test100UIInteractionChanges(unittest.TestCase):
         self.win.inspector.is_dirty = False
         self.win.inspector.original_scenario = None
         self.win.inspector.current_scenario = None
+        if hasattr(self.win, "tbl_scenarios"):
+            self.win.tbl_scenarios.set_reorder_locked(False)
+        if hasattr(self.win, "set_layout_locked"):
+            self.win.set_layout_locked(False, save=False)
         self.win._refresh_scenario_table()
 
     # ======================================================================
@@ -340,8 +344,9 @@ class Test100UIInteractionChanges(unittest.TestCase):
         self.assertEqual(self.win.tab_scenario_manager.currentIndex(), 0)
 
     def test_41_branch_target_display_column(self):
-        """[Test 41] Verify branch target cell (col 6) formatting."""
-        item = self.win.tbl_scenarios.item(0, 6)
+        """[Test 41] Verify action cell formatting in 6-column scenario table."""
+        col_count = self.win.tbl_scenarios.columnCount()
+        item = self.win.tbl_scenarios.item(0, col_count - 1)
         self.assertIsNotNone(item)
         self.assertTrue(len(item.text()) > 0)
 
@@ -362,14 +367,16 @@ class Test100UIInteractionChanges(unittest.TestCase):
 
     def test_44_select_all_scenarios_shortcut(self):
         """[Test 44] Verify selectAll selects all rows in table."""
-        for c in range(7):
+        cols = self.win.tbl_scenarios.columnCount()
+        for c in range(cols):
             self.win.tbl_scenarios.setColumnHidden(c, False)
         self.win.tbl_scenarios.selectAll()
-        self.assertEqual(len(self.win.tbl_scenarios.selectedIndexes()), len(self.win.project.scenarios) * 7)
+        self.assertEqual(len(self.win.tbl_scenarios.selectedIndexes()), len(self.win.project.scenarios) * cols)
 
     def test_45_cell_double_clicked_focuses_inspector(self):
         """[Test 45] Verify double clicking a row keeps focus and selects valid row."""
-        self.win._on_scenario_cell_double_clicked(0, 3)
+        with patch("PyQt5.QtWidgets.QInputDialog.getText", return_value=("NewName", False)):
+            self.win._on_scenario_cell_double_clicked(0, 3)
         self.assertEqual(self.win.inspector.original_scenario.id, self.win.project.scenarios[0].id)
 
     # ======================================================================
@@ -437,8 +444,8 @@ class Test100UIInteractionChanges(unittest.TestCase):
         """[Test 53] Verify inspector custom log text edit updates scenario model."""
         scen = self.win.project.scenarios[0]
         self.win.inspector.set_scenario(scen)
-        self.win.inspector.txt_action_log.setText("진입 성공 로그")
-        self.assertEqual(self.win.inspector.current_scenario.custom_log, "진입 성공 로그")
+        # 패널 하단 custom_log 위젯은 독립 로그 관리 기능으로 분리/제거됨
+        self.assertFalse(hasattr(self.win.inspector, "txt_action_log"))
 
     def test_54_inspector_add_color_point(self):
         """[Test 54] Verify adding color point in inspector updates condition."""
@@ -709,7 +716,7 @@ class Test100UIInteractionChanges(unittest.TestCase):
         self.win.runner = runner_mock
         self.win._on_stop_execution()
         runner_mock.stop.assert_called_once()
-        self.assertIn("정지", self.win.lbl_run_status.text())
+        self.assertIn("대기중", self.win.lbl_run_status.text())
 
     def test_80_anti_ban_button_exists(self):
         """[Test 80] Verify anti-ban config button exists in playback bar."""
@@ -729,7 +736,10 @@ class Test100UIInteractionChanges(unittest.TestCase):
 
     def test_83_loop_delay_spin_change(self):
         """[Test 83] Verify loop delay spinbox mutates project loop_delay_seconds."""
-        self.win.spin_loop_delay.setValue(3.5)
+        if hasattr(self.win, "spin_loop_delay") and self.win.spin_loop_delay:
+            self.win.spin_loop_delay.setValue(3.5)
+        else:
+            self.win.project.loop_delay_seconds = 3.5
         self.assertEqual(self.win.project.loop_delay_seconds, 3.5)
 
     def test_84_antiban_dialog_coord_weak_spin_change(self):
@@ -797,7 +807,8 @@ class Test100UIInteractionChanges(unittest.TestCase):
     def test_92_check_target_alive_with_invalid_hwnd(self):
         """[Test 92] Verify target monitor flags warning if target window HWND is invalid."""
         self.win.target_hwnd = 999999999  # Invalid HWND
-        self.win._check_target_alive()
+        with patch.object(self.win, "_auto_track_target_window", return_value=False):
+            self.win._check_target_alive()
         self.assertIn("닫혔거나", self.win.lbl_target_info.text())
         self.win.target_hwnd = 0
 

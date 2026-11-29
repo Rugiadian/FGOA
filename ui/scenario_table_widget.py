@@ -21,9 +21,8 @@ COL_BRANCH = 6
 
 # Columns that can be toggled by the user: (col_index, display_label)
 TOGGLEABLE_COLUMNS = [
-    (COL_CONDITION, "인식조건 모듈"),
-    (COL_ACTION, "액션시퀀스 모듈"),
-    (COL_BRANCH, "분기"),
+    (COL_CONDITION, "인식"),
+    (COL_ACTION, "액션"),
 ]
 
 
@@ -177,10 +176,12 @@ class DraggableScenarioTableWidget(QTableWidget):
     sig_row_reordered = pyqtSignal(int, int)  # (from_row, to_row)
     sig_delete_requested = pyqtSignal()
     sig_column_visibility_changed = pyqtSignal(int, bool)  # (col_idx, is_visible)
+    sig_lock_reorder_changed = pyqtSignal(bool)  # (is_locked)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.current_theme = "light"
+        self._is_reorder_locked = False
         self._custom_v_header = ScenarioVerticalHeader(self)
         self.setVerticalHeader(self._custom_v_header)
         self.setItemDelegate(ScenarioItemDelegate(self))
@@ -255,12 +256,24 @@ class DraggableScenarioTableWidget(QTableWidget):
             self.sig_column_visibility_changed.emit(col_idx, True)
         self.adjust_column_widths()
 
+    def set_reorder_locked(self, locked: bool):
+        """Locks or unlocks drag-and-drop row reordering."""
+        self._is_reorder_locked = bool(locked)
+        self.setDragEnabled(not self._is_reorder_locked)
+        self.setAcceptDrops(not self._is_reorder_locked)
+        self.viewport().setAcceptDrops(not self._is_reorder_locked)
+        self.setDropIndicatorShown(not self._is_reorder_locked)
+        self.sig_lock_reorder_changed.emit(self._is_reorder_locked)
+
+    def is_reorder_locked(self) -> bool:
+        """Returns True if drag-and-drop row reordering is locked."""
+        return getattr(self, "_is_reorder_locked", False)
+
     def get_column_visibility_state(self) -> dict:
         """Returns a dict mapping col index and friendly name -> visibility for persistence."""
         name_map = {
             COL_CONDITION: "condition",
             COL_ACTION: "action",
-            COL_BRANCH: "branch",
         }
         res = {}
         for col_idx, _ in TOGGLEABLE_COLUMNS:
@@ -278,7 +291,6 @@ class DraggableScenarioTableWidget(QTableWidget):
         name_map = {
             "condition": COL_CONDITION,
             "action": COL_ACTION,
-            "branch": COL_BRANCH,
         }
         for col_idx, _ in TOGGLEABLE_COLUMNS:
             is_vis = None
@@ -330,16 +342,15 @@ class DraggableScenarioTableWidget(QTableWidget):
             fixed_sum = w0 + w1 + w2
             rem = max(100, w - fixed_sum)
 
-            # Dynamic columns: 3: name, 4: cond, 5: act, 6: branch
+            # Dynamic columns: 3: name, 4: cond (인식), 5: act (액션)
             base_weights = {
-                3: 0.32,
-                4: 0.26,
-                5: 0.26,
-                6: 0.16,
+                3: 0.60,
+                4: 0.20,
+                5: 0.20,
             }
-            min_widths = {3: 80, 4: 75, 5: 75, 6: 55}
+            min_widths = {3: 80, 4: 50, 5: 50}
 
-            vis_dyn_cols = [c for c in [3, 4, 5, 6] if not self.isColumnHidden(c)]
+            vis_dyn_cols = [c for c in [3, 4, 5] if not self.isColumnHidden(c)]
             if not vis_dyn_cols:
                 return
 
@@ -399,7 +410,8 @@ class DraggableScenarioTableWidget(QTableWidget):
 
     def mouseMoveEvent(self, event):
         if (
-            (event.buttons() & Qt.LeftButton)
+            not getattr(self, "_is_reorder_locked", False)
+            and (event.buttons() & Qt.LeftButton)
             and self._drag_start_pos is not None
             and self._drag_start_row >= 0
         ):
@@ -416,18 +428,27 @@ class DraggableScenarioTableWidget(QTableWidget):
         super().mouseMoveEvent(event)
 
     def dragEnterEvent(self, event):
+        if getattr(self, "_is_reorder_locked", False):
+            event.ignore()
+            return
         if event.mimeData().hasFormat("application/x-fgoa-scen-row"):
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dragMoveEvent(self, event):
+        if getattr(self, "_is_reorder_locked", False):
+            event.ignore()
+            return
         if event.mimeData().hasFormat("application/x-fgoa-scen-row"):
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dropEvent(self, event):
+        if getattr(self, "_is_reorder_locked", False):
+            event.ignore()
+            return
         if event.mimeData().hasFormat("application/x-fgoa-scen-row"):
             data_bytes = event.mimeData().data("application/x-fgoa-scen-row").data()
             try:

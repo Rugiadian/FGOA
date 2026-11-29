@@ -198,15 +198,13 @@ class TestSpinBoxStylesheet(unittest.TestCase):
     """Tests that QSS includes enlarged up-button and down-button rules."""
 
     def test_light_stylesheet_has_enlarged_buttons(self):
-        self.assertIn("QSpinBox::up-button", LIGHT_STYLESHEET)
-        self.assertIn("QSpinBox::down-button", LIGHT_STYLESHEET)
-        self.assertIn("width: 22px;", LIGHT_STYLESHEET)
+        self.assertIn("QPushButton#btn_spin_up", LIGHT_STYLESHEET)
+        self.assertIn("QPushButton#btn_spin_down", LIGHT_STYLESHEET)
         self.assertIn("QSpinBox#spin_loops", LIGHT_STYLESHEET)
 
     def test_dark_stylesheet_has_enlarged_buttons(self):
-        self.assertIn("QSpinBox::up-button", DARK_STYLESHEET)
-        self.assertIn("QSpinBox::down-button", DARK_STYLESHEET)
-        self.assertIn("width: 22px;", DARK_STYLESHEET)
+        self.assertIn("QPushButton#btn_spin_up", DARK_STYLESHEET)
+        self.assertIn("QPushButton#btn_spin_down", DARK_STYLESHEET)
         self.assertIn("QSpinBox#spin_loops", DARK_STYLESHEET)
 
 

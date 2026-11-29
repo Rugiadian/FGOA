@@ -105,7 +105,7 @@ class Action:
     text: str = ""
     
     # Delay params
-    delay_seconds: float = 0.5
+    delay_seconds: float = 0.0
     
     # Anti-ban override (None = use project default, True/False = explicit)
     anti_ban: Optional[bool] = None
@@ -118,6 +118,10 @@ class Action:
     custom_log: str = ""  # Action execution custom log message
     beep_freq: int = 1000
     beep_duration_ms: int = 200
+
+    def __post_init__(self):
+        if self.action_type == "delay" and self.delay_seconds == 0.0:
+            self.delay_seconds = 0.5
 
     def get_summary(self) -> str:
         """User-friendly one-line summary of this action."""

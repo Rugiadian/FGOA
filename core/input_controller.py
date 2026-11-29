@@ -10,6 +10,7 @@ from typing import List, Tuple, Optional, Callable
 import win32api
 import win32con
 import win32gui
+import win32process
 from core.window_manager import WindowManager
 
 
@@ -87,17 +88,134 @@ class InputController:
             pass
         return hwnd, int(rel_x), int(rel_y)
 
-    @staticmethod
-    def ensure_no_activate_style(hwnd: int):
-        """Ensures target window has WS_EX_NOACTIVATE style so Windows won't activate it upon mouse messages."""
+    _no_activate_styled_hwnds = set()
+
+    @classmethod
+    def _apply_window_style_safely(cls, h: int, new_style: int):
+        """
+        Safely applies GWL_EXSTYLE without causing frame-change recalculation (WM_NCCALCSIZE)
+        or shifting window coordinates. Preserves exact window geometry even on emulators
+        with custom frameless borders.
+        """
+        orig_rect = None
+        try:
+            orig_rect = win32gui.GetWindowRect(h)
+        except Exception:
+            pass
+
+        try:
+            win32gui.SetWindowLong(h, win32con.GWL_EXSTYLE, new_style)
+        except Exception:
+            return
+
+        # Note: Do NOT pass SWP_FRAMECHANGED. Passing SWP_FRAMECHANGED causes Windows to send
+        # WM_NCCALCSIZE, triggering custom frameless emulator window procedures (MuMu, LDPlayer, etc.)
+        # to re-evaluate system border margins and shift the window rightward on each call.
+        SWP_FLAGS = (
+            win32con.SWP_NOMOVE
+            | win32con.SWP_NOSIZE
+            | win32con.SWP_NOZORDER
+            | win32con.SWP_NOACTIVATE
+        )
+        try:
+            win32gui.SetWindowPos(h, 0, 0, 0, 0, 0, SWP_FLAGS)
+        except Exception:
+            try:
+                ctypes.windll.user32.SetWindowPos(h, 0, 0, 0, 0, 0, SWP_FLAGS)
+            except Exception:
+                pass
+
+        # Defensive restoration: If the window shifted or resized (e.g. by even 1 pixel),
+        # restore it to its exact original screen coordinates and dimensions immediately.
+        if orig_rect:
+            try:
+                curr_rect = win32gui.GetWindowRect(h)
+                if curr_rect != orig_rect:
+                    orig_w = orig_rect[2] - orig_rect[0]
+                    orig_h = orig_rect[3] - orig_rect[1]
+                    restore_flags = win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE
+                    try:
+                        win32gui.SetWindowPos(
+                            h, 0, orig_rect[0], orig_rect[1], orig_w, orig_h, restore_flags
+                        )
+                    except Exception:
+                        ctypes.windll.user32.SetWindowPos(
+                            h, 0, orig_rect[0], orig_rect[1], orig_w, orig_h, restore_flags
+                        )
+            except Exception:
+                pass
+
+    @classmethod
+    def ensure_no_activate_style(cls, hwnd: int):
+        """Ensures target window and its root ancestor have WS_EX_NOACTIVATE style so Windows won't activate it upon mouse messages."""
+        if not hwnd or not win32gui.IsWindow(hwnd):
+            return
+        if hwnd in cls._no_activate_styled_hwnds:
+            return
+        try:
+            hwnds_to_style = [hwnd]
+            root = win32gui.GetAncestor(hwnd, win32con.GA_ROOT)
+            if root and root != hwnd and win32gui.IsWindow(root):
+                hwnds_to_style.append(root)
+
+            for h in hwnds_to_style:
+                try:
+                    style = win32gui.GetWindowLong(h, win32con.GWL_EXSTYLE)
+                    if not (style & 0x08000000):  # WS_EX_NOACTIVATE
+                        cls._apply_window_style_safely(h, style | 0x08000000)
+                    cls._no_activate_styled_hwnds.add(h)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    @classmethod
+    def remove_no_activate_style(cls, hwnd: int):
+        """Removes WS_EX_NOACTIVATE style from target window and its root ancestor so user can activate it normally."""
         if not hwnd or not win32gui.IsWindow(hwnd):
             return
         try:
-            style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
-            if not (style & 0x08000000):  # WS_EX_NOACTIVATE
-                win32gui.SetWindowLong(hwnd, win32con.GWL_EXSTYLE, style | 0x08000000)
+            hwnds_to_style = [hwnd]
+            root = win32gui.GetAncestor(hwnd, win32con.GA_ROOT)
+            if root and root != hwnd and win32gui.IsWindow(root):
+                hwnds_to_style.append(root)
+
+            for h in hwnds_to_style:
+                try:
+                    style = win32gui.GetWindowLong(h, win32con.GWL_EXSTYLE)
+                    if style & 0x08000000:  # WS_EX_NOACTIVATE
+                        cls._apply_window_style_safely(h, style & ~0x08000000)
+                    cls._no_activate_styled_hwnds.discard(h)
+                except Exception:
+                    pass
         except Exception:
             pass
+
+        try:
+            ctypes.windll.user32.LockSetForegroundWindow(2)  # LSFW_UNLOCK
+        except Exception:
+            pass
+
+    @classmethod
+    def _is_target_or_descendant(cls, cur_hwnd: int, target_hwnd: int) -> bool:
+        """Checks whether cur_hwnd belongs to the target application's window tree or process."""
+        if not cur_hwnd or not target_hwnd or not win32gui.IsWindow(cur_hwnd) or not win32gui.IsWindow(target_hwnd):
+            return False
+        if cur_hwnd == target_hwnd:
+            return True
+        try:
+            root_target = win32gui.GetAncestor(target_hwnd, win32con.GA_ROOT) or target_hwnd
+            root_cur = win32gui.GetAncestor(cur_hwnd, win32con.GA_ROOT) or cur_hwnd
+            if cur_hwnd == root_target or root_cur == root_target:
+                return True
+
+            _, target_pid = win32process.GetWindowThreadProcessId(root_target)
+            _, cur_pid = win32process.GetWindowThreadProcessId(root_cur)
+            if target_pid and cur_pid and target_pid == cur_pid:
+                return True
+        except Exception:
+            pass
+        return False
 
     @staticmethod
     def restore_foreground_window(hwnd: int):
@@ -113,16 +231,20 @@ class InputController:
             fg_thread = user32.GetWindowThreadProcessId(cur_fg, None)
             target_thread = user32.GetWindowThreadProcessId(hwnd, None)
 
-            attached = False
-            if fg_thread and fg_thread != cur_thread:
-                user32.AttachThreadInput(cur_thread, fg_thread, True)
-                attached = True
+            attached_fg = False
+            attached_target = False
+            try:
+                if fg_thread and fg_thread != cur_thread:
+                    attached_fg = bool(user32.AttachThreadInput(cur_thread, fg_thread, True))
+                if target_thread and target_thread != cur_thread:
+                    attached_target = bool(user32.AttachThreadInput(cur_thread, target_thread, True))
 
-            user32.SetForegroundWindow(hwnd)
-            user32.BringWindowToTop(hwnd)
-
-            if attached:
-                user32.AttachThreadInput(cur_thread, fg_thread, False)
+                user32.SetForegroundWindow(hwnd)
+            finally:
+                if attached_fg:
+                    user32.AttachThreadInput(cur_thread, fg_thread, False)
+                if attached_target:
+                    user32.AttachThreadInput(cur_thread, target_thread, False)
         except Exception:
             try:
                 win32gui.SetForegroundWindow(hwnd)
@@ -185,7 +307,8 @@ class InputController:
             except Exception:
                 pass
             if fg_before and win32gui.IsWindow(fg_before):
-                if win32gui.GetForegroundWindow() != fg_before:
+                cur_fg = win32gui.GetForegroundWindow()
+                if cur_fg != fg_before and cls._is_target_or_descendant(cur_fg, target_hwnd):
                     cls.restore_foreground_window(fg_before)
         return True
 
@@ -243,7 +366,8 @@ class InputController:
             except Exception:
                 pass
             if fg_before and win32gui.IsWindow(fg_before):
-                if win32gui.GetForegroundWindow() != fg_before:
+                cur_fg = win32gui.GetForegroundWindow()
+                if cur_fg != fg_before and cls._is_target_or_descendant(cur_fg, target_hwnd_start):
                     cls.restore_foreground_window(fg_before)
         return True
 
@@ -400,7 +524,8 @@ class InputController:
                     time.sleep(delay_per_char)
         finally:
             if fg_before and win32gui.IsWindow(fg_before):
-                if win32gui.GetForegroundWindow() != fg_before:
+                cur_fg = win32gui.GetForegroundWindow()
+                if cur_fg != fg_before and cls._is_target_or_descendant(cur_fg, hwnd):
                     cls.restore_foreground_window(fg_before)
 
     @classmethod
@@ -424,7 +549,8 @@ class InputController:
             win32api.PostMessage(hwnd, win32con.WM_KEYUP, vk, 0)
         finally:
             if fg_before and win32gui.IsWindow(fg_before):
-                if win32gui.GetForegroundWindow() != fg_before:
+                cur_fg = win32gui.GetForegroundWindow()
+                if cur_fg != fg_before and cls._is_target_or_descendant(cur_fg, hwnd):
                     cls.restore_foreground_window(fg_before)
 
     @classmethod
@@ -479,7 +605,7 @@ class InputController:
                 act_end_x = max(0, act_end_x + edx)
                 act_end_y = max(0, act_end_y + edy)
 
-        orig_time = action.delay_seconds if action.action_type == "delay" else getattr(action, "delay_seconds", 0.0)
+        orig_time = action.delay_seconds if action.action_type == "delay" else 0.0
         final_time = round(orig_time + jitter, 2) if should_anti_ban else orig_time
 
         act_type = getattr(action, "action_type", "")

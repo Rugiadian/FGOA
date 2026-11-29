@@ -671,7 +671,7 @@ class CoordinatePickerDialog(QDialog):
                 action_type="mouse_click",
                 x=max(0, start_x),
                 y=max(0, start_y),
-                delay_seconds=0.2
+
             )
             self.lbl_guide.setText(f"🔴 [녹화 중] 클릭 #{len(self.actions) + 1} 등록: ({act.x}, {act.y})")
 
@@ -762,7 +762,7 @@ class CoordinatePickerDialog(QDialog):
         elif action_type == "delay":
             act = Action(action_type="delay", delay_seconds=1.0)
         elif action_type == "log_message":
-            act = Action(action_type="log_message", log_text="액션 실행 완료", delay_seconds=0.2)
+            act = Action(action_type="log_message", log_text="액션 실행 완료")
         else:
             act = Action(action_type=action_type)
 

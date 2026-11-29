@@ -116,20 +116,10 @@ class TestBurnInMode2AndPlayBar(unittest.TestCase):
         # Check widgets exist
         self.assertTrue(hasattr(win, "chk_anti_burn"))
         self.assertTrue(hasattr(win, "combo_anti_burn_mode"))
+        self.assertIsNone(win.combo_anti_burn_mode, "combo_anti_burn_mode removed per user request")
+        self.assertEqual(win.anti_burn_overlay.get_mode(), 2, "anti_burn_overlay defaults to Mode 2 (Fullscreen)")
         self.assertTrue(hasattr(win, "btn_test_anti_burn"))
         self.assertTrue(hasattr(win, "spin_anti_burn_min"))
-
-        # Verify combo options
-        self.assertEqual(win.combo_anti_burn_mode.count(), 2)
-        self.assertEqual(win.combo_anti_burn_mode.itemData(0), 1)
-        self.assertEqual(win.combo_anti_burn_mode.itemData(1), 2)
-
-        # Test switching combo changes overlay mode
-        win.combo_anti_burn_mode.setCurrentIndex(1)
-        self.assertEqual(win.anti_burn_overlay.get_mode(), 2)
-
-        win.combo_anti_burn_mode.setCurrentIndex(0)
-        self.assertEqual(win.anti_burn_overlay.get_mode(), 1)
 
         # Test clicking test button toggles transition
         self.assertFalse(win.anti_burn_overlay.is_transitioning())

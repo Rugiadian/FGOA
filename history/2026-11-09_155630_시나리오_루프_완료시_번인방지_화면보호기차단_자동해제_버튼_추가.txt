@@ -1,0 +1,41 @@
+================================================================================
+FGOA 작업 내역 기록
+================================================================================
+
+[일시 / Timestamp]
+- 시작 일시: 2026-11-09 15:50:54
+- 완료 일시: 2026-11-09 15:56:45
+
+[요청 내용 / User Request]
+시나리오 루프가 끝나면 번인방지, 화며보호기 차단이 해제되는 버튼 추가. 실행옵션 패널에 추가.
+
+[결과 요약 / Summary of Results]
+1. 기능 요구사항 분석:
+   - 시나리오 루프 실행(오토 플레이백)이 지정된 반복 횟수를 모두 완료하여 정상 종료되었을 때, 사용자가 자리를 비우거나 취침 중인 상태에서 PC가 Windows 절전 모드나 화면보호기로 안전하게 진입할 수 있도록 번인 방지(블랙 화면 전환 타이머) 및 화면보호기 차단 기능을 자동으로 해제(OFF)하는 옵션 제공.
+   - 실행옵션 패널(Options & Tools) 내 화면보호기 차단 버튼 옆에 토글형 버튼 배치.
+
+2. 구현 상세 내용:
+   - `ui/main_window.py`:
+     - 실행옵션 패널(`options_toolbar` / `o_layout`)에 `btn_auto_release_on_finish` (QPushButton, checkable=True) 버튼 신규 추가 (기본값: OFF).
+     - 호환성을 위한 `self.chk_auto_release_on_finish` 알리아스 제공.
+     - 토글 상태에 따른 텍스트 및 툴팁 갱신 함수(`_update_auto_release_protection_btn_ui`) 및 이벤트 핸들러(`_on_toggle_auto_release_protection`) 구현.
+   - `ui/main_window_parts/playback_controller.py`:
+     - 러너 종료 이벤트(`_on_runner_finished`) 발생 시 자동 해제 검사 함수(`_check_and_apply_auto_release_protection`) 호출.
+     - 정상 루프 완료(`reason == '완료'`) 시 해당 옵션이 켜져 있으면 `chk_anti_burn.setChecked(False)` 및 `btn_prevent_screensaver.setChecked(False)`를 자동 실행하여 타이머/블랙 화면 정지 및 절전 차단 해제.
+     - 사용자의 수동 정지(`reason == '정지됨'`) 시에는 기존 설정을 임의로 끄지 않고 안전하게 유지.
+   - `ui/main_window_parts/config_lifecycle.py`:
+     - 앱 시작 시 설정 파일(`config.json`)에서 `auto_release_protection_on_finish` 설정을 로드하여 버튼 UI에 동기화.
+     - 옵션 토글 또는 앱 종료 시 해당 설정을 자동 저장하도록 구현.
+   - `ui/theme.py`:
+     - 라이트 테마 및 다크 테마 QSS에 `QPushButton#btn_auto_release_on_finish` 스타일 정의 (`btn_prevent_screensaver`와 동일한 checked 컬러 및 hover 효과 적용).
+   - `tests/test_auto_release_protection.py`:
+     - UI 배치, 토글 텍스트 갱신, 설정 영구 저장(Persistence), 루프 정상 완료 시 번인방지/화면보호기 차단 자동 OFF 동작, 수동 정지 시 보존 동작 등 총 6개 단위 테스트 작성 및 통과 확인 (6/6 pass).
+
+[영향 파일 목록 / Affected Files]
+- ui/main_window.py (수정: btn_auto_release_on_finish 생성, 배치, 핸들러 추가)
+- ui/main_window_parts/playback_controller.py (수정: _check_and_apply_auto_release_protection 구현 및 _on_runner_finished 연동)
+- ui/main_window_parts/config_lifecycle.py (수정: auto_release_protection_on_finish 로드 및 저장 연동)
+- ui/theme.py (수정: btn_auto_release_on_finish 라이트/다크 QSS 스타일 적용)
+- tests/test_auto_release_protection.py (신규 생성: 루프 완료 시 보호 자동 해제 단위 테스트)
+- history/2026-11-09_155630_시나리오_루프_완료시_번인방지_화면보호기차단_자동해제_버튼_추가.txt (신규 생성: 작업 내역 로그)
+================================================================================

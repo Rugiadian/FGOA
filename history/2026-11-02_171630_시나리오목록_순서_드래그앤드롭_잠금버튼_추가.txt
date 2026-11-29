@@ -1,0 +1,38 @@
+======================================================================
+[FGOA 작업 이력 로그]
+======================================================================
+
+1. 일시 (Timestamp)
+   - 요청 시각: 2026-11-02 17:08:20
+   - 완료 시각: 2026-11-02 17:17:00
+
+2. 사용자 요청 내용 (User Request)
+   - "fgoa 프로젝트에서 작업. 시나리오 흐름 목록을 드래그엔 드롭으로 순서 변경이 안되게 'lock'하는 벝느 추가."
+
+3. 작업 결과 요약 (Summary of Results)
+   - 시나리오 흐름 목록(`DraggableScenarioTableWidget`)에 드래그 앤 드롭 순서 변경 잠금(Lock) 기능 추가:
+     - `set_reorder_locked(bool)` 및 `is_reorder_locked() -> bool` 메서드와 `sig_lock_reorder_changed(bool)` 시그널 구현
+     - 마우스 드래그 시작(`mouseMoveEvent`), 드래그 진입(`dragEnterEvent`), 이동(`dragMoveEvent`), 드롭(`dropEvent`) 단계에서 잠금 시 모두 원천 차단
+   - 메인 윈도우 UI에 잠금 토글 버튼(`btn_lock_scenario_order`) 추가:
+     - 위치: 시나리오 흐름 툴바 하단 순서 재정렬 그룹(`row2_reorder_layout`)
+     - 상태 표시: 잠금 시 `🔒 순서 잠금` (오렌지 강조 스타일), 해제 시 `🔓 순서 잠금`
+     - 클릭 시 실시간 토글 및 상태바 메시지 안내 ("시나리오 순서 변경 잠금(ON) / 해제(OFF)")
+   - 더블 가드 보호:
+     - `MainWindowTableMixin._on_scenario_row_reordered`에서 테이블의 순서 잠금 상태 확인 후 잠금 시 조기 반환 처리
+   - 설정 지속성(Persistence) 연동:
+     - `fgoa_config.json`에 `scenario_order_locked` 키로 저장 및 앱 재실행 시 복원되도록 `config_lifecycle.py` 연동
+   - 테마 스타일링:
+     - `ui/theme.py`에 Light 및 Dark 테마 전용 `#btn_lock_scenario_order` QSS 스타일 정의 (잠금 시 눈에 띄는 `#ea580c` 오렌지 앰버 테마 적용)
+   - 테스트 코드 작성 및 검증:
+     - `tests/test_scenario_order_lock.py` 단위 테스트 4개 작성 및 100% 통과 (테이블 잠금, 버튼 연동, 드롭 차단, 설정 저장/복원)
+
+4. 영향 파일 목록 (Affected Files)
+   - ui/scenario_table_widget.py
+   - ui/main_window.py
+   - ui/main_window_parts/table_controller.py
+   - ui/main_window_parts/config_lifecycle.py
+   - ui/theme.py
+   - tests/test_scenario_order_lock.py
+   - history/2026-11-02_171630_시나리오목록_순서_드래그앤드롭_잠금버튼_추가.txt
+
+======================================================================

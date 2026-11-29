@@ -1,0 +1,33 @@
+[일시 / Timestamp]
+- 요청 시각: 2026-11-09 18:53:58
+- 완료 시각: 2026-11-09 19:12:30
+
+[요청 내용 / User Request]
+플레이블 패널, 실행조건 패널이 레이아웃 마지막 기록에 저장되질 않음.
+
+[결과 요약 / Summary of Results]
+1. 원인 분석:
+   - 앱 초기화(`MainWindow.__init__`) 시 `_init_layout_and_docks()`에서 `self.restoreState()`를 통해 사용자가 마지막으로 조정한 도크 배치 및 스플릿 상태(`cfg["dock_layout_state"]`)를 정상 복원했으나,
+   - 바로 다음 순서로 실행되는 `_apply_ui_config()`에서 `set_playback_position()` 및 `set_options_position()`이 무조건 호출되어 `self.addDockWidget(Qt.BottomDockWidgetArea, ...)`가 실행되면서, 방금 `restoreState()`로 복원해 둔 플레이백(`dock_playback`)과 실행옵션(`dock_options`) 패널의 위치, 크기, 스플리터 비율 및 플로팅 상태가 강제로 덮어씌워져 파괴되는 문제가 있었음.
+   - 또한, 사용자가 마우스로 도크를 이동했을 때 `_save_app_config()`에서 실제 현재 도크의 도킹 위치나 플로팅 여부를 동기화하지 않고 이전 변수 값을 그대로 저장하는 문제와, 도크 이동 시그널(`dockLocationChanged`)이 연결되지 않아 실시간 저장이 트리거되지 않던 문제도 함께 발견됨.
+
+2. 해결 및 개선 조치:
+   - `ui/main_window_parts/config_lifecycle.py`:
+     - `_apply_ui_config()`: 저장된 도크 상태(`_saved_dock_state`)가 복원된 경우 `set_playback_position` / `set_options_position`을 통한 강제 재도킹(`addDockWidget`)을 수행하지 않고, 실제 복원된 도크 위젯의 위치(`dockWidgetArea`, `isFloating`)로부터 `_playback_position`, `_options_position` 및 버튼 UI만 동기화하도록 수정. (저장된 상태가 없는 최초 실행 시에만 fallback으로 호출)
+     - `_save_app_config()`: 현재 실제 도크 상태(`isFloating`, `dockWidgetArea`)를 정확히 감지하여 `_playback_position`, `_options_position`에 반영한 뒤 설정 파일에 영구 보존하도록 개선.
+     - `Qt` 상수 누락(`NameError: name 'Qt' is not defined`) 방지를 위해 `PyQt5.QtCore`에서 `Qt` import 추가.
+   - `ui/main_window_parts/layout_theme_manager.py`:
+     - `_init_layout_and_docks()` 및 커스텀 레이아웃 복원 시 `restoreState()` 성공 직후 실제 도크 상태에 맞춰 `_playback_position`, `_options_position` 및 상하단/플로팅 버튼 UI 상태 동기화 로직 추가.
+     - `apply_layout()`: 빌트인 레이아웃 전환 시 `_playback_position` 또는 `_options_position`이 "float"인 경우 플로팅 창 상태를 정상 유지하도록 처리.
+   - `ui/main_window.py`:
+     - `dock_playback.dockLocationChanged` 및 `dock_options.dockLocationChanged` 시그널 핸들러를 추가 연결하여, 사용자가 패널을 다른 도킹 영역으로 드래그 이동 시 자동 저장 타이머(`_config_save_timer`)가 즉시 트리거되도록 개선.
+3. 검증:
+   - `tests/test_last_layout_and_default_selection.py`에 `test_06_playback_and_options_docks_layout_persistence` 테스트 케이스 추가 및 6개 테스트 전체 통과 확인.
+   - 도크 플레이백 및 옵션 관련 테스트(`test_dock_playback_and_options.py`, `test_layout_lock.py`, `test_dock_split_retry_log_and_global_stop.py`, `test_trace_size_and_delete.py`) 전체 통과 확인.
+
+[영향 파일 목록 / Affected Files]
+- ui/main_window_parts/config_lifecycle.py
+- ui/main_window_parts/layout_theme_manager.py
+- ui/main_window.py
+- tests/test_last_layout_and_default_selection.py
+- history/2026-11-09_191230_플레이백_및_실행옵션_패널_레이아웃_마지막기록_복원버그_수정.txt

@@ -1,0 +1,36 @@
+[일시 / Timestamp]
+2026-11-15 18:53:00 ~ 2026-11-15 19:00:30
+
+[요청 내용 / User Request]
+- 루프 시간 제한 입력칸이 가로가 짧아서 짤림. 좀더 늘릴 것. 
+- 레이아웃 잠금을 해뒀는데 드레그엔드롭으로 레이아웃 이동 도킹이 탈착이 됨. 잠그면 안되게 할 것. 
+- 루프시간 제한 기능을 플레이백 패널로 옮길것.
+
+[결과 요약 / Summary of Results]
+1. 루프 시간 제한 컨트롤의 플레이백 패널 이동 및 가로 폭 확장:
+   - ui/main_window.py:
+     * 실행 옵션 패널(o_layout)에서 루프 시간 제한 컨트롤(chk_max_runtime, spin_max_runtime_min, grp_max_runtime, sep_o4)을 완전히 분리 및 제거.
+     * 시나리오 재생 패널(p_layout)의 반복 실행 횟수/진행 상태 라벨 우측으로 이동 배치.
+     * 스핀박스 가로 최소 너비를 기존 100px에서 135px로 대폭 확장하여 '20분 제한', '120분 제한', '1440분 제한' 등 텍스트와 가로 화살표 버튼 간 겹침/잘림 현상을 원천 해결.
+
+2. 레이아웃 잠금 시 도크 위젯 드래그 앤 드롭 이동 및 탈착 완전 차단:
+   - ui/main_window.py:
+     * set_layout_locked 강화:
+       1) 도크 특징을 NoDockWidgetFeatures로 전환함과 동시에 allowedAreas를 Qt.NoDockWidgetArea로 지정하여 도킹 힌트 및 타 영역 도킹 수락을 원천 차단.
+       2) QMainWindow의 QTabBar(탭 도크) 객체들을 탐색하여 tb.setMovable(not locked) 적용 (탭 드래그 탈착 차단).
+       3) QMainWindow dockOptions에서 GroupedDragging 옵션 제거.
+       4) 모든 6개 도크 위젯(시나리오, 조건, 액션, 로그, 플레이백, 옵션)에 이벤트 필터(eventFilter) 설치.
+     * eventFilter 구현: 레이아웃 잠금 활성화 상태에서 도크 위젯 타이틀바(헤더) 영역에서 발생하는 마우스 누름(MouseButtonPress), 마우스 드래그(MouseMove), 더블클릭(MouseButtonDblClick) 이벤트를 가로채 소비(True 반환)하여 도크 탈착/이동 드래그 시작 자체를 원천 봉쇄.
+     * 초기화 단계 보완: _init_ui 끝부분에서 6개 도크가 완전히 생성된 후 캐시된 layout_locked 설정이 누락 없이 적용되도록 호출 순서 보강.
+
+3. 단위 테스트 검증:
+   - tests/test_idle_mode_and_runtime_limit.py:
+     * 시간 제한 컨트롤의 dock_playback 소속 여부 및 spin_max_runtime_min 최소 너비(>= 130px) 검증 추가.
+   - tests/test_layout_lock.py:
+     * test_05_drag_and_drop_docking_strictly_blocked_when_locked 테스트 추가: 잠금 시 allowedAreas==NoDockWidgetArea, QTabBar movable==False, 타이틀바 마우스 클릭/더블클릭/드래그 eventFilter 차단 동작 및 잠금 해제 시 정상 복원 전수 검증 통과 (5개 테스트 통과).
+
+[영향 파일 목록 / Affected Files]
+- ui/main_window.py
+- tests/test_idle_mode_and_runtime_limit.py
+- tests/test_layout_lock.py
+- history/2026-11-15_190030_루프시간제한_플레이백패널이동_입력칸확장_레이아웃잠금강화.txt

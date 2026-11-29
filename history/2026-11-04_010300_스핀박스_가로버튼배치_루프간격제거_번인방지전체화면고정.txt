@@ -1,0 +1,41 @@
+[일시 / Timestamp]
+2026-11-04 01:03:00
+
+[요청 내용 / User Request]
+1. 플레이백 패널, 실행옵션 패널의 상하 화살표로 수치 조정하는 옵션들의 화살표를 누르기 쉽게 변경.
+   - 좁은 칸을 세로로 1/2 해서 상하를 쓰는 방식 말고 가로로 나란히 버튼을 배치 할 것. [위][아래] ([▲][▼])
+2. 루프간격 옵션 제거.
+3. 번인 방지 모드는 전체화면 모드만 제공. 적용범위 고르는 스크롤박스 제거.
+
+[결과 요약 / Summary of Results]
+1. CustomSpinBox 가로 배치 버튼 구현:
+   - `ui/custom_spinbox.py`의 `CustomSpinBox`에 `horizontal_buttons=True` 및 `enable_horizontal_buttons()` 기능 구현.
+   - Qt 기본 세로 1/2 분할 버튼을 숨기고(`setButtonSymbols(NoButtons)`), 스핀박스 우측 내부에 `btn_spin_up` [▲], `btn_spin_down` [▼] QPushButton을 가로로 나란히 배치.
+   - 버튼 누름 유지 시 빠른 연속 증가/감소(`autoRepeat`, delay 400ms, interval 60ms) 지원.
+   - 텍스트 박스 패딩을 확보하여 입력값이 버튼에 가려지지 않도록 처리하고, 기존 휠 스크롤/직접 타이핑/특수 텍스트 표시와 완전 호환.
+   - `NoWheelSpinBox`도 `CustomSpinBox`를 상속하여 가로 버튼 기능 자동 지원.
+2. 플레이백 패널 (`playback_frame`):
+   - 반복 실행(`spin_loops`): `CustomSpinBox(horizontal_buttons=True)` 적용, 너비 140px로 확장하여 [▲][▼] 버튼 여유 공간 확보.
+   - 루프 간격(`spin_loop_delay`): 레이아웃 및 UI에서 라벨/위젯 완전히 제거. 하위 호환성 유지를 위해 `self.spin_loop_delay = None` 및 조건부 방어 코드 적용.
+3. 실행옵션 패널 (`options_frame`):
+   - 번인 방지 모드 선택(`combo_anti_burn_mode`): 콤보박스 및 라벨 UI 제거. 번인 방지 모드를 데스크탑 전체화면(모드 2, `MODE_DESKTOP_FULLSCREEN`)으로 고정.
+   - 주기/유지 분 설정(`spin_anti_burn_min`, `spin_anti_burn_hold_min`): `NoWheelSpinBox(horizontal_buttons=True)` 적용, 너비 110px로 확장하여 가로 [▲][▼] 버튼 배치.
+4. 테마 및 스타일시트 (`ui/theme.py`):
+   - `QPushButton#btn_spin_up`, `QPushButton#btn_spin_down` 전용 라이트/다크 모드 스타일 규칙 추가.
+   - `QSpinBox#spin_loops, QSpinBox#spin_anti_burn_min, QSpinBox#spin_anti_burn_hold_min`에 `padding-right: 52px;` 적용.
+5. 설정 저장/로드 라이프사이클 (`ui/main_window_parts/config_lifecycle.py`):
+   - 번인 방지 모드는 항상 2(데스크탑 전체화면)로 적용 및 저장되도록 고정.
+   - `spin_loop_delay` 및 `combo_anti_burn_mode` 관련 설정 로드/저장 시 안전 방어 코드 적용.
+6. 테스트 및 검증:
+   - `tests/test_burn_in_mode2_and_playbar.py`, `tests/test_config_persistence_all_controls.py`, `tests/test_user_ui_and_mumu_focus_fix.py`, `tests/test_hotkey_pause_and_custom_spinbox.py`, `tests/test_100_ui_interaction_changes.py` 전체 126개 테스트 100% 통과 확인.
+
+[영향 파일 목록 / Affected Files]
+- ui/custom_spinbox.py
+- ui/main_window.py
+- ui/main_window_parts/config_lifecycle.py
+- ui/theme.py
+- tests/test_burn_in_mode2_and_playbar.py
+- tests/test_config_persistence_all_controls.py
+- tests/test_user_ui_and_mumu_focus_fix.py
+- tests/test_hotkey_pause_and_custom_spinbox.py
+- tests/test_100_ui_interaction_changes.py

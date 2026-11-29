@@ -1,0 +1,36 @@
+[작업 일시] 2026-10-30 03:01:35
+[작업 내용] 액션 시퀀스 및 컨디션 패널 세부 UI 개선 (불필요 위젯 제거, 노드별 삭제 버튼, 비프음 추가, 연결 카운트 표시)
+
+1. 요청 사항 및 해결 내역:
+   1) 액션 시퀀스 패널 하단 로그 기능 제거:
+      - 패널 하단의 '💬 액션 실행 시 로그 출력:' 입력 필드 및 레이아웃 제거 (액션 테이블 개별 로그 및 전체 실행 로그와 중복 제거)
+      - InspectorWidget 내 txt_action_log 참조 안전 가드 추가 (load_scenario, apply_changes)
+   2) 액션 상단 '클리어' 버튼 제거:
+      - 상단 시퀀스 바의 btn_clear_seq('🧹 클리어') 제거, 편집 노드 그룹의 btn_clear_act('🧹 전체 클리어')로 단일화
+   3) 액션 리스트 노드별 '✕' 삭제 버튼 추가 및 기존 '삭제' 버튼 제거:
+      - 편집 노드 그룹의 btn_del_act('🗑️ 삭제') 제거
+      - tbl_actions에 7번째 열('삭제', 폭 38px Fixed) 추가
+      - 각 행마다 컨디션 패널과 동일한 디자인의 '✕' 버튼(QPushButton) 배치 및 _on_delete_single_action 연결
+   4) 액션 편집 그룹 '편집' 버튼 제거:
+      - 편집 노드 그룹의 btn_edit_act('✏️ 편집') 버튼 제거 (행 더블클릭 및 셀 인라인 편집 지원으로 대체)
+   5) 노드 추가 그룹에 '🔔+비프음' 버튼 추가:
+      - btn_add_beep 추가 및 _on_quick_add_action에 'sound_beep' 분기 처리 (기본 주파수 1000Hz, 지속시간 200ms, 대기 0.5s)
+   6) 공용 액션 시퀀스 연결 안내 문구 개선:
+      - 기존: "🔗 공용 액션 시퀀스 [A{n}] '{name}' 연결됨 (수정 시 공유 시나리오에 공통 적용)"
+      - 변경: "🔗 이 시퀀스가 시나리오에 {ref_count}번 연결중 ([A{n}] '{name}')"
+   7) 컨디션 패널 '선택 삭제' 버튼 제거:
+      - 행별 '✕' 삭제 버튼으로 기능이 충분하므로 btn_del_pt('🗑️ 선택 삭제') 제거
+
+2. 변경 파일:
+   - ui/inspector_widget.py
+   - tests/test_inspector_action_table.py
+   - tests/test_user_enhancements_20260925.py
+   - tests/test_user_enhancements_20260929.py
+   - tests/test_100_ui_interaction_changes.py
+
+3. 검증 결과:
+   - tests.test_inspector_action_table (9개 테스트 전체 통과)
+   - tests.test_user_enhancements_20260929 (통과)
+   - tests.test_user_enhancements_20260925 (통과)
+   - tests.test_background_mode (11개 테스트 전체 통과)
+   - tests.test_100_ui_interaction_changes (test_53 통과)

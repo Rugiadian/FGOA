@@ -111,17 +111,8 @@ class TestNewEnhancements(unittest.TestCase):
         )
         inspector.set_scenario(scen)
 
-        # 1. Check custom log input field
-        self.assertEqual(inspector.txt_action_log.text(), "초기 로그")
-        self.assertTrue(inspector.txt_action_log.isEnabled())
-
-        # Typing in txt_action_log updates current_scenario.custom_log
-        inspector.txt_action_log.setText("새로운 액션 로그 문장")
-        self.assertEqual(inspector.current_scenario.custom_log, "새로운 액션 로그 문장")
-
-        # Emptying txt_action_log sets custom_log to ""
-        inspector.txt_action_log.setText("")
-        self.assertEqual(inspector.current_scenario.custom_log, "")
+        # 1. Check custom log input field removed from actions panel
+        self.assertFalse(hasattr(inspector, "txt_action_log"))
 
         # 2. Check points table column count and x delete button
         self.assertEqual(inspector.tbl_points.columnCount(), 6)

@@ -1,0 +1,45 @@
+[일시 / Timestamp]
+2026-11-15 18:37:32 ~ 2026-11-15 18:48:45
+
+[요청 내용 / User Request]
+- 시나리오 루프가 일정시간 이상 지속되면 멈추는 기능 추가. 실행옵션 패널에 추가. 예를들면 20분 이상 시나리오 재생시 멈춤. 
+- 시나리오 재생 패널에 '전체 시작: 방치모드' 버튼 추가. 이 버튼을 누르면 전체 시작 명령과 동시에 번인 방지, 화면보호기 차단을 활성화 함.
+
+[결과 요약 / Summary of Results]
+1. 시나리오 루프 지속 시간 제한 (루프 시간 제한) 기능 구현:
+   - WorkflowRunner (core/runner.py):
+     * max_runtime_seconds 인자 및 동적 변경 메서드(set_max_runtime_seconds) 추가.
+     * 실행 시간 카운트 시 일시정지(pause) 구간을 자동으로 제외한 실제 시나리오 재생 시간 계산(_get_elapsed_run_time).
+     * 루프 시작부, 시나리오 스텝 진입부, 조건 평가 retry 루프, 액션 시퀀스 실행 루프, sleep_interruptible 내에서 제한 시간 초과를 정밀하게 체크하여 초과 시 "루프 시간 제한 완료" 사유와 함께 안전하게 자동 정지.
+     * 기존 '루프 종료 시 보호 해제' 기능과도 자연스럽게 연동되도록 지원.
+   - 실행 옵션 패널 UI (ui/main_window.py):
+     * 실행 옵션 및 도구 패널(o_layout)에 QWidget 컨테이너로 묶인 [⏱️ 루프 시간 제한] 체크박스(chk_max_runtime) 및 [N분 제한] 가로 버튼형 스핀박스(spin_max_runtime_min, 1~1440분, 기본값 20분) 추가.
+     * FlowLayout 반응형 환경에서 체크박스와 스핀박스가 줄바꿈으로 분리되지 않고 한 묶음으로 유지되도록 구성.
+   - 설정 저장 및 복원 연동 (ui/main_window_parts/config_lifecycle.py):
+     * _apply_ui_config 및 _save_app_config에 max_runtime_enabled, max_runtime_minutes 속성 연동.
+     * UI 조작 시 즉시 설정 저장 및 러너 실행 중일 경우 실시간 시간 제한 동적 반영.
+
+2. 시나리오 재생 패널 '전체 시작: 방치모드' 버튼 구현:
+   - 시나리오 재생 바 UI (ui/main_window.py):
+     * '▶ 전체 시작 (F5)' 버튼 바로 옆에 '🌙 전체 시작: 방치모드' 버튼(btn_run_idle) 추가.
+     * 손가락 커서 및 높이(32px) 일괄 적용.
+   - 방치모드 동작 로직 (ui/main_window_parts/playback_controller.py):
+     * _on_start_afk_execution 메서드 구현: 버튼 클릭 시 번인 방지(chk_anti_burn) 및 화면보호기 차단(btn_prevent_screensaver)을 즉시 활성화(True)하고 전체 시나리오 실행(_on_start_all_execution) 개시.
+     * 실행 중/정지/완료 상태에 따른 버튼 활성화(setEnabled) 상태 라이프사이클 관리.
+   - 버튼 테마 스타일 적용 (ui/theme.py):
+     * 라이트 모드(#6366f1) 및 다크 모드(#4338ca)에 맞춰 'btn_run_idle' 전용 인디고 퍼플 톤 테마 스타일시트 정의.
+
+3. 단위 테스트 작성 및 검증 (tests/test_idle_mode_and_runtime_limit.py):
+   - WorkflowRunner 최대 시간 제한 도달 시 자동 정지 및 시그널 방출 테스트.
+   - 일시정지 시간 제외 재생 시간 계산 검증.
+   - 방치모드 버튼 클릭 시 번인 방지 / 화면보호기 차단 동시 활성화 및 전체 시작 호출 검증.
+   - 실행 옵션 패널 컨트롤 기본값(20분), 상태 토글, 설정(JSON) 저장 및 복원 기능 전수 검증 (7개 테스트 통과).
+
+[영향 파일 목록 / Affected Files]
+- core/runner.py
+- ui/main_window.py
+- ui/main_window_parts/playback_controller.py
+- ui/main_window_parts/config_lifecycle.py
+- ui/theme.py
+- tests/test_idle_mode_and_runtime_limit.py
+- history/2026-11-15_184845_시나리오_루프_시간제한_및_전체시작_방치모드_추가.txt

@@ -175,3 +175,36 @@ class TraceLogger:
             "deleted_files": deleted_files,
             "freed_bytes": freed_bytes
         }
+
+    @classmethod
+    def get_trace_dir_size(cls, trace_base_dir: Optional[str] = None) -> int:
+        """
+        Calculates total bytes of all files in trace_base_dir.
+        """
+        target_dir = os.path.abspath(trace_base_dir or get_trace_dir())
+        if not os.path.exists(target_dir):
+            return 0
+
+        total_bytes = 0
+        for root, dirs, files in os.walk(target_dir):
+            for f in files:
+                fp = os.path.join(root, f)
+                try:
+                    total_bytes += os.path.getsize(fp)
+                except Exception:
+                    pass
+        return total_bytes
+
+    @staticmethod
+    def format_bytes(num_bytes: int) -> str:
+        """
+        Formats byte count into human readable string, e.g. 0.0 MB, 12.3 MB, 1.25 GB.
+        """
+        if num_bytes <= 0:
+            return "0.0 MB"
+        mb = num_bytes / (1024 * 1024)
+        if mb >= 1024:
+            gb = mb / 1024
+            return f"{gb:.2f} GB"
+        return f"{mb:.1f} MB"
+

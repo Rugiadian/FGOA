@@ -3,12 +3,14 @@ Target Window Picker Dialog for FGOA.
 Lists visible windows and provides manual target resolution input with recommended presets.
 """
 from typing import Optional, List, Tuple
+import os
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QTableWidget, QTableWidgetItem, QHeaderView, QLineEdit,
     QMessageBox, QTabWidget, QWidget, QComboBox, QSpinBox,
-    QGroupBox, QFormLayout
+    QGroupBox, QFormLayout, QFileDialog
 )
+from PyQt5.QtGui import QPixmap
 from PyQt5.QtCore import Qt, QTimer
 from core.window_manager import WindowManager, WindowInfo
 
@@ -49,6 +51,12 @@ class WindowPickerDialog(QDialog):
         self.current_height = current_height or 900
         self.current_title = current_title or "가상 타겟 해상도"
         self.all_windows: List[WindowInfo] = []
+        self.is_virtual_canvas: bool = False
+        self.canvas_w: int = self.current_width or 1600
+        self.canvas_h: int = self.current_height or 900
+        self.authoring_image_path: Optional[str] = None
+        self.ref_img_w: int = 0
+        self.ref_img_h: int = 0
 
         self._init_ui()
         self._refresh_window_list()
@@ -168,6 +176,92 @@ class WindowPickerDialog(QDialog):
         m_layout.addStretch()
 
         self.tabs.addTab(tab_manual, "📐 해상도 직접 입력 (추천 프리셋)")
+
+        # ==========================================
+        # Tab 3: Virtual Canvas
+        # ==========================================
+        tab_canvas = QWidget()
+        c_layout = QVBoxLayout(tab_canvas)
+        c_layout.setContentsMargins(12, 12, 12, 12)
+        c_layout.setSpacing(12)
+
+        grp_canvas = QGroupBox("🎨 가상 캔버스 타겟 생성")
+        form_canvas = QFormLayout(grp_canvas)
+        form_canvas.setContentsMargins(12, 14, 12, 12)
+        form_canvas.setSpacing(12)
+
+        self.spin_canvas_w = QSpinBox()
+        self.spin_canvas_w.setRange(100, 7680)
+        self.spin_canvas_w.setSingleStep(10)
+        self.spin_canvas_w.setValue(self.current_width)
+        form_canvas.addRow("캔버스 가로 (Width, px):", self.spin_canvas_w)
+
+        self.spin_canvas_h = QSpinBox()
+        self.spin_canvas_h.setRange(100, 4320)
+        self.spin_canvas_h.setSingleStep(10)
+        self.spin_canvas_h.setValue(self.current_height)
+        form_canvas.addRow("캔버스 세로 (Height, px):", self.spin_canvas_h)
+
+        c_layout.addWidget(grp_canvas)
+
+        canvas_help = QLabel(
+            "💡 실제 게임 앱이 실행 중이지 않을 때, FGOA의 내장 가상 캔버스 창을 띄워\n"
+            "   시나리오 인식, 터치 좌표 시각화 및 클릭 시뮬레이션을 수행할 수 있습니다."
+        )
+        canvas_help.setStyleSheet(
+            "background-color: #f1f5f9; color: #334155; padding: 8px 12px; "
+            "border: 1px solid #cbd5e1; border-radius: 6px; font-size: 8.5pt;"
+        )
+        c_layout.addWidget(canvas_help)
+        c_layout.addStretch()
+
+        self.tabs.addTab(tab_canvas, "🎨 가상 캔버스 타겟")
+
+        # ==========================================
+        # Tab 4: Register Authoring Reference Image
+        # ==========================================
+        tab_ref = QWidget()
+        r_layout = QVBoxLayout(tab_ref)
+        r_layout.setContentsMargins(12, 12, 12, 12)
+        r_layout.setSpacing(12)
+
+        grp_ref = QGroupBox("🖼️ 제작 기준 이미지 등록")
+        form_ref = QVBoxLayout(grp_ref)
+        form_ref.setContentsMargins(12, 14, 12, 12)
+        form_ref.setSpacing(10)
+
+        ref_desc = QLabel("게임 화면 캡처 이미지(.png, .jpg)를 기준으로 등록하면 해상도가 자동으로 감지되어 적용됩니다:")
+        ref_desc.setStyleSheet("color: #64748b; font-size: 8.5pt;")
+        form_ref.addWidget(ref_desc)
+
+        btn_row = QHBoxLayout()
+        btn_pick_img = QPushButton("📂 파일 탐색기에서 이미지 선택...")
+        btn_pick_img.clicked.connect(self._on_browse_reference_image)
+        btn_row.addWidget(btn_pick_img)
+
+        btn_gallery_img = QPushButton("🖼️ 레퍼런스 갤러리...")
+        btn_gallery_img.clicked.connect(self._on_pick_gallery_image)
+        btn_row.addWidget(btn_gallery_img)
+        form_ref.addLayout(btn_row)
+
+        self.lbl_selected_img_info = QLabel("선택된 이미지 없음")
+        self.lbl_selected_img_info.setStyleSheet("font-weight: bold; color: #d97706; padding: 4px;")
+        form_ref.addWidget(self.lbl_selected_img_info)
+
+        r_layout.addWidget(grp_ref)
+
+        ref_help = QLabel(
+            "💡 기준 이미지를 등록하면 해당 이미지의 원본 해상도(W×H)가 시나리오 좌표의\n"
+            "   제작 기준 해상도로 자동 반영되며, 인식 조건 추출에 활용됩니다."
+        )
+        ref_help.setStyleSheet(
+            "background-color: #f1f5f9; color: #334155; padding: 8px 12px; "
+            "border: 1px solid #cbd5e1; border-radius: 6px; font-size: 8.5pt;"
+        )
+        r_layout.addWidget(ref_help)
+        r_layout.addStretch()
+
+        self.tabs.addTab(tab_ref, "🖼️ 기준 이미지 등록")
         layout.addWidget(self.tabs)
 
         # ==========================================
@@ -195,10 +289,41 @@ class WindowPickerDialog(QDialog):
 
     def _on_tab_changed(self, idx: int):
         self.btn_activate.setEnabled(idx == 0)
-        if idx == 1:
-            self.btn_select.setText("🎯 이 해상도로 직접 지정")
-        else:
+        if idx == 0:
             self.btn_select.setText("🎯 타겟 창으로 선택")
+        elif idx == 1:
+            self.btn_select.setText("📐 이 해상도로 직접 지정")
+        elif idx == 2:
+            self.btn_select.setText("🎨 가상 캔버스 타겟 연결")
+        elif idx == 3:
+            self.btn_select.setText("🖼️ 기준 이미지로 타겟 등록")
+
+    def _on_browse_reference_image(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "제작 기준 이미지 파일 선택",
+            "",
+            "이미지 파일 (*.png *.jpg *.jpeg *.bmp);;모든 파일 (*.*)"
+        )
+        if path:
+            self._set_authoring_image(path)
+
+    def _on_pick_gallery_image(self):
+        parent = self.parent()
+        if parent and hasattr(parent, "_on_select_authoring_image_from_gallery"):
+            self.reject()
+            parent._on_select_authoring_image_from_gallery()
+
+    def _set_authoring_image(self, path: str):
+        if not os.path.isfile(path):
+            return
+        pix = QPixmap(path)
+        if not pix.isNull():
+            self.authoring_image_path = path
+            self.ref_img_w = pix.width()
+            self.ref_img_h = pix.height()
+            self.lbl_selected_img_info.setText(f"선택됨: {os.path.basename(path)} ({pix.width()}×{pix.height()})")
+            self.lbl_selected_img_info.setStyleSheet("font-weight: bold; color: #15803d; padding: 4px;")
 
     def _on_preset_changed(self, index: int):
         data = self.combo_presets.currentData()
@@ -276,11 +401,11 @@ class WindowPickerDialog(QDialog):
             # 1. From Running Window List
             win = self._get_selected_window_info()
             if not win:
-                QMessageBox.warning(self, "선택 필요", "타겟으로 지정할 창을 목록에서 선택해주세요.\n(또는 '해상도 직접 입력' 탭에서 해상도를 직접 지정할 수 있습니다.)")
+                QMessageBox.warning(self, "선택 필요", "타겟으로 지정할 창을 목록에서 선택해주세요.\n(또는 다른 탭에서 해상도를 직접 지정할 수 있습니다.)")
                 return
             self.selected_window = win
             self.accept()
-        else:
+        elif current_tab == 1:
             # 2. From Manual Resolution Input
             w = self.spin_width.value()
             h = self.spin_height.value()
@@ -295,5 +420,39 @@ class WindowPickerDialog(QDialog):
                 screen_y=0,
                 pid=0,
                 process_name="Manual"
+            )
+            self.accept()
+        elif current_tab == 2:
+            # 3. From Virtual Canvas
+            w = self.spin_canvas_w.value()
+            h = self.spin_canvas_h.value()
+            self.is_virtual_canvas = True
+            self.canvas_w = w
+            self.canvas_h = h
+            self.selected_window = WindowInfo(
+                hwnd=0,
+                title="가상 캔버스 타겟",
+                client_width=w,
+                client_height=h,
+                screen_x=0,
+                screen_y=0,
+                pid=0,
+                process_name="VirtualCanvas"
+            )
+            self.accept()
+        elif current_tab == 3:
+            # 4. From Reference Image
+            if not self.authoring_image_path or not os.path.exists(self.authoring_image_path):
+                QMessageBox.warning(self, "이미지 필요", "기준으로 등록할 이미지를 먼저 선택해주세요.")
+                return
+            self.selected_window = WindowInfo(
+                hwnd=0,
+                title=f"기준 이미지: {os.path.basename(self.authoring_image_path)}",
+                client_width=self.ref_img_w,
+                client_height=self.ref_img_h,
+                screen_x=0,
+                screen_y=0,
+                pid=0,
+                process_name="ReferenceImage"
             )
             self.accept()

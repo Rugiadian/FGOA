@@ -144,6 +144,21 @@ class TestDockSplitRetryLogAndGlobalStop(unittest.TestCase):
         finally:
             win.close()
 
+    def test_dock_log_minimum_width_and_resizability(self):
+        """Verify that dock_log horizontal width can shrink below 300px without being clamped to >600px."""
+        win = MainWindow()
+        try:
+            self.assertTrue(hasattr(win, "dock_log"))
+            self.assertLessEqual(win.dock_log.minimumSizeHint().width(), 200)
+            self.assertLessEqual(win.dock_log.widget().minimumSizeHint().width(), 200)
+
+            win.resize(1600, 900)
+            win.apply_layout("인식 조건 / 액션 나란히 (Side-by-Side)")
+            self.app.processEvents()
+            self.assertLess(win.dock_log.width(), 400)
+        finally:
+            win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

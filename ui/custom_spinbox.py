@@ -5,7 +5,7 @@ ignores direct numeric keyboard input due to Qt's default QValidator.
 """
 import re
 from typing import Tuple, Optional
-from PyQt5.QtWidgets import QSpinBox, QDoubleSpinBox, QComboBox, QAbstractScrollArea
+from PyQt5.QtWidgets import QSpinBox, QDoubleSpinBox, QComboBox, QAbstractScrollArea, QPushButton
 from PyQt5.QtCore import Qt, QEvent, QTimer
 from PyQt5.QtGui import QValidator, QKeyEvent
 
@@ -14,13 +14,83 @@ class CustomSpinBox(QSpinBox):
     """
     Enhanced QSpinBox that seamlessly accepts direct numeric typing and editing
     even when displaying specialValueText (such as '무한 반복 (∞)').
+    Supports side-by-side horizontal [▲][▼] adjustment buttons.
     """
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, horizontal_buttons=False):
         super().__init__(parent)
+        self.btn_spin_up = None
+        self.btn_spin_down = None
+        self._horizontal_buttons = False
+        if horizontal_buttons:
+            self.enable_horizontal_buttons(True)
         # Install event filter on internal lineEdit to catch keyboard & mouse interactions
         le = self.lineEdit()
         if le:
             le.installEventFilter(self)
+
+    def enable_horizontal_buttons(self, enable: bool = True):
+        """Replaces tiny vertically-halved up/down buttons with side-by-side horizontal [▲][▼] buttons."""
+        self._horizontal_buttons = enable
+        if enable:
+            self.setButtonSymbols(QSpinBox.NoButtons)
+            if not getattr(self, "btn_spin_up", None):
+                self.btn_spin_up = QPushButton("▲", self)
+                self.btn_spin_up.setObjectName("btn_spin_up")
+                self.btn_spin_up.setToolTip("값 증가 (위)")
+                self.btn_spin_up.setFocusPolicy(Qt.NoFocus)
+                self.btn_spin_up.setCursor(Qt.PointingHandCursor)
+                self.btn_spin_up.setAutoRepeat(True)
+                self.btn_spin_up.setAutoRepeatDelay(400)
+                self.btn_spin_up.setAutoRepeatInterval(60)
+                self.btn_spin_up.clicked.connect(self.stepUp)
+
+            if not getattr(self, "btn_spin_down", None):
+                self.btn_spin_down = QPushButton("▼", self)
+                self.btn_spin_down.setObjectName("btn_spin_down")
+                self.btn_spin_down.setToolTip("값 감소 (아래)")
+                self.btn_spin_down.setFocusPolicy(Qt.NoFocus)
+                self.btn_spin_down.setCursor(Qt.PointingHandCursor)
+                self.btn_spin_down.setAutoRepeat(True)
+                self.btn_spin_down.setAutoRepeatDelay(400)
+                self.btn_spin_down.setAutoRepeatInterval(60)
+                self.btn_spin_down.clicked.connect(self.stepDown)
+
+            self.btn_spin_up.show()
+            self.btn_spin_down.show()
+            self._update_button_layout()
+        else:
+            self.setButtonSymbols(QSpinBox.UpDownArrows)
+            if getattr(self, "btn_spin_up", None):
+                self.btn_spin_up.hide()
+            if getattr(self, "btn_spin_down", None):
+                self.btn_spin_down.hide()
+            if self.lineEdit():
+                self.lineEdit().setContentsMargins(0, 0, 0, 0)
+
+    def _update_button_layout(self):
+        if not getattr(self, "btn_spin_up", None) or not getattr(self, "btn_spin_down", None):
+            return
+        btn_w = 22
+        btn_h = max(18, self.height() - 6)
+        y = (self.height() - btn_h) // 2
+        # Arrange side-by-side: [▲ (위)] on left, [▼ (아래)] on right
+        self.btn_spin_down.setGeometry(self.width() - btn_w - 3, y, btn_w, btn_h)
+        self.btn_spin_up.setGeometry(self.width() - btn_w * 2 - 5, y, btn_w, btn_h)
+        if self.lineEdit():
+            self.lineEdit().setContentsMargins(0, 0, btn_w * 2 + 8, 0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if getattr(self, "_horizontal_buttons", False):
+            self._update_button_layout()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.EnabledChange:
+            if getattr(self, "btn_spin_up", None):
+                self.btn_spin_up.setEnabled(self.isEnabled())
+            if getattr(self, "btn_spin_down", None):
+                self.btn_spin_down.setEnabled(self.isEnabled())
 
     def eventFilter(self, obj, event):
         if obj == self.lineEdit():
