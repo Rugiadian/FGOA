@@ -152,6 +152,9 @@ class MainWindow(
         self._config_save_timer.setInterval(600)
         self._config_save_timer.timeout.connect(self._save_app_config)
 
+        # 시작 중(UI 구성 ~ 도크 복원)에는 도크 신호로 인한 자동 저장이 저장된 레이아웃을 덮어쓰지 않도록 보호
+        self._initializing_layout = True
+
         # Load user settings
         self._load_app_config()
 
@@ -173,6 +176,7 @@ class MainWindow(
         self._init_ui()
         self._init_layout_and_docks()
         self._apply_ui_config()
+        self._initializing_layout = False
         self._apply_theme()
         self._refresh_scenario_table()
         self._update_target_label(None)

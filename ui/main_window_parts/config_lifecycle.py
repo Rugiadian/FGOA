@@ -290,23 +290,8 @@ class MainWindowConfigLifecycleMixin:
         # 만약 저장된 도크 레이아웃 상태가 성공적으로 복원되었다면, addDockWidget을 다시 호출하여
         # 복원된 기하학적 형태(geometry)와 스플리터 비율을 파괴하지 않고, 실제 도크 상태로부터 버튼 UI만 동기화합니다.
         if getattr(self, "_saved_dock_state", None):
-            if hasattr(self, "dock_playback") and self.dock_playback:
-                if self.dock_playback.isFloating():
-                    self._playback_position = "float"
-                else:
-                    area = self.dockWidgetArea(self.dock_playback)
-                    self._playback_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
-                if hasattr(self, "_update_playback_position_btn_ui"):
-                    self._update_playback_position_btn_ui()
-
-            if hasattr(self, "dock_options") and self.dock_options:
-                if self.dock_options.isFloating():
-                    self._options_position = "float"
-                else:
-                    area = self.dockWidgetArea(self.dock_options)
-                    self._options_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
-                if hasattr(self, "_update_options_position_btn_ui"):
-                    self._update_options_position_btn_ui()
+            if hasattr(self, "_sync_dock_position_state"):
+                self._sync_dock_position_state()
         else:
             playback_pos = cfg.get("playback_position", "bottom")
             if hasattr(self, "set_playback_position"):
@@ -412,9 +397,20 @@ class MainWindowConfigLifecycleMixin:
 
             self._cached_config = cfg
 
-            if hasattr(self, "saveState"):
+            preserve_saved_state = (
+                getattr(self, "_initializing_layout", False)
+                or getattr(self, "_in_dock_state_restore", False)
+            ) or (
+                getattr(self, "_layout_restore_pending", False) and self.isVisible()
+            )
+            if preserve_saved_state and getattr(self, "_saved_dock_state", None):
+                # 시작 직후 도크 비율 복원이 끝나기 전에는 (창 크기가 확정되지 않아) 틀어진 중간 상태가
+                # 저장되지 않도록, 마지막으로 저장된 레이아웃을 그대로 유지합니다.
+                cfg["dock_layout_state"] = self._saved_dock_state
+            elif hasattr(self, "saveState"):
                 try:
                     cfg["dock_layout_state"] = self.saveState().toHex().data().decode()
+                    self._saved_dock_state = cfg["dock_layout_state"]
                 except Exception:
                     pass
             from ui.coordinate_picker_dialog import CoordinatePickerDialog
@@ -464,10 +460,18 @@ class MainWindowConfigLifecycleMixin:
         self._save_app_config()
         super().closeEvent(event)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if hasattr(self, "_schedule_deferred_dock_restore"):
+            self._schedule_deferred_dock_restore()
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "anti_burn_overlay") and self.anti_burn_overlay:
             self.anti_burn_overlay.update_geometry()
+        if getattr(self, "_layout_restore_pending", False) and self.isVisible():
+            # 창 크기가 아직 정착 중(최대화 적용 등)이면 복원 타이머를 다시 미룹니다.
+            self._schedule_deferred_dock_restore()
         if hasattr(self, "_config_save_timer") and self._config_save_timer:
             self._config_save_timer.start()
 

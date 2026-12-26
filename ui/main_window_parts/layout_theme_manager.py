@@ -140,19 +140,19 @@ class MainWindowLayoutThemeMixin:
 
         # 3. Restore fine-tuned dock geometry/splitter state if saved
         if getattr(self, "_saved_dock_state", None):
-            try:
-                restored = self.restoreState(QByteArray.fromHex(self._saved_dock_state.encode()))
-                if restored:
-                    if hasattr(self, "dock_playback") and self.dock_playback:
-                        self._playback_position = "float" if self.dock_playback.isFloating() else ("top" if self.dockWidgetArea(self.dock_playback) == Qt.TopDockWidgetArea else "bottom")
-                        if hasattr(self, "_update_playback_position_btn_ui"):
-                            self._update_playback_position_btn_ui()
-                    if hasattr(self, "dock_options") and self.dock_options:
-                        self._options_position = "float" if self.dock_options.isFloating() else ("top" if self.dockWidgetArea(self.dock_options) == Qt.TopDockWidgetArea else "bottom")
-                        if hasattr(self, "_update_options_position_btn_ui"):
-                            self._update_options_position_btn_ui()
-            except Exception:
-                pass
+            restored = self._restore_dock_state_hex(self._saved_dock_state)
+            if restored:
+                self._sync_dock_position_state()
+
+        # 3-B. 창이 실제로 표시되고 최종 크기(최대화 등)가 확정된 뒤 도크 비율을 다시 복원합니다.
+        #      (표시 전 restoreState는 '일반 창 크기' 기준으로 배치되어, 최대화 시 여분 공간이
+        #       도크마다 다르게 분배되면서 재실행할 때마다 비율이 틀어지는 문제가 있었습니다.)
+        self._layout_restore_pending = bool(getattr(self, "_saved_dock_state", None))
+        if self._layout_restore_pending and not hasattr(self, "_dock_restore_timer"):
+            self._dock_restore_timer = QTimer(self)
+            self._dock_restore_timer.setSingleShot(True)
+            self._dock_restore_timer.setInterval(150)
+            self._dock_restore_timer.timeout.connect(self._finish_deferred_dock_restore)
 
         # 4. Refresh layout combo to display exact active layout
         self._refresh_layout_combo(self.current_layout_name)
@@ -160,6 +160,56 @@ class MainWindowLayoutThemeMixin:
         # 5. Re-apply layout lock if enabled
         if hasattr(self, "set_layout_locked") and getattr(self, "_layout_locked", False):
             self.set_layout_locked(True, save=False)
+
+    def _sync_dock_position_state(self):
+        """Syncs playback/options position flags and buttons from the actual dock state."""
+        if getattr(self, "dock_playback", None):
+            if self.dock_playback.isFloating():
+                self._playback_position = "float"
+            else:
+                area = self.dockWidgetArea(self.dock_playback)
+                self._playback_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
+            if hasattr(self, "_update_playback_position_btn_ui"):
+                self._update_playback_position_btn_ui()
+        if getattr(self, "dock_options", None):
+            if self.dock_options.isFloating():
+                self._options_position = "float"
+            else:
+                area = self.dockWidgetArea(self.dock_options)
+                self._options_position = "top" if area == Qt.TopDockWidgetArea else "bottom"
+            if hasattr(self, "_update_options_position_btn_ui"):
+                self._update_options_position_btn_ui()
+
+    def _schedule_deferred_dock_restore(self):
+        """(Re)starts the debounce timer that restores dock sizes once the window size settles."""
+        timer = getattr(self, "_dock_restore_timer", None)
+        if getattr(self, "_layout_restore_pending", False) and timer is not None:
+            timer.start()
+
+    def _cancel_deferred_dock_restore(self):
+        self._layout_restore_pending = False
+        timer = getattr(self, "_dock_restore_timer", None)
+        if timer is not None:
+            timer.stop()
+
+    def _finish_deferred_dock_restore(self):
+        """Re-applies the saved dock state after the window reached its final on-screen size."""
+        if not getattr(self, "_layout_restore_pending", False):
+            return
+        state = getattr(self, "_saved_dock_state", None)
+        if state and self._restore_dock_state_hex(state):
+            self._sync_dock_position_state()
+        self._layout_restore_pending = False
+
+    def _restore_dock_state_hex(self, hex_state: str) -> bool:
+        """restoreState wrapper: blocks saving of half-restored intermediate states."""
+        self._in_dock_state_restore = True
+        try:
+            return bool(self.restoreState(QByteArray.fromHex(hex_state.encode())))
+        except Exception:
+            return False
+        finally:
+            self._in_dock_state_restore = False
 
     def _refresh_layout_combo(self, select_name: Optional[str] = None):
         """Populates the layout switcher dropdown with built-ins and custom layouts."""
@@ -220,6 +270,9 @@ class MainWindowLayoutThemeMixin:
 
     def apply_layout(self, layout_name: str, save_current: bool = True):
         """Applies requested dock layout preset with Unity-like docking behavior."""
+        if save_current:
+            # 사용자가 직접 레이아웃을 바꾸면 시작 시 예약된 지연 복원은 취소합니다.
+            self._cancel_deferred_dock_restore()
         self.current_layout_name = layout_name
         if hasattr(self, "combo_layout"):
             self.combo_layout.blockSignals(True)
@@ -233,16 +286,9 @@ class MainWindowLayoutThemeMixin:
         if hasattr(self, "custom_layouts") and pure_name in self.custom_layouts:
             try:
                 hex_data = self.custom_layouts[pure_name]
-                restored = self.restoreState(QByteArray.fromHex(hex_data.encode()))
+                restored = self._restore_dock_state_hex(hex_data)
                 if restored:
-                    if hasattr(self, "dock_playback") and self.dock_playback:
-                        self._playback_position = "float" if self.dock_playback.isFloating() else ("top" if self.dockWidgetArea(self.dock_playback) == Qt.TopDockWidgetArea else "bottom")
-                        if hasattr(self, "_update_playback_position_btn_ui"):
-                            self._update_playback_position_btn_ui()
-                    if hasattr(self, "dock_options") and self.dock_options:
-                        self._options_position = "float" if self.dock_options.isFloating() else ("top" if self.dockWidgetArea(self.dock_options) == Qt.TopDockWidgetArea else "bottom")
-                        if hasattr(self, "_update_options_position_btn_ui"):
-                            self._update_options_position_btn_ui()
+                    self._sync_dock_position_state()
 
                 self.status_bar.showMessage(f"📐 사용자 레이아웃 '{pure_name}'이(가) 적용되었습니다.", 3000)
                 if save_current and hasattr(self, "_save_app_config"):
